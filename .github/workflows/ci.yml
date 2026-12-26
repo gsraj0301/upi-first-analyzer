@@ -27,6 +27,9 @@ jobs:
       - name: Synth scenario registry
         working-directory: .
         run: python -m tools.synth.cli --list
+      - name: Synth generator smoke
+        working-directory: .
+        run: python -m tools.synth.cli --all --out /tmp/upi-synth --seed 42
 
   frontend:
     runs-on: ubuntu-latest

@@ -1,0 +1,25 @@
+{
+  "categories": {},
+  "checks": [
+    {
+      "code": "ref_masked",
+      "row": 0,
+      "rule_id": "N06",
+      "severity": "warn"
+    }
+  ],
+  "metadata": {
+    "account_masked": "7679"
+  },
+  "rows": [
+    {
+      "amount_paise": 25000,
+      "channel": "UPI",
+      "direction": "debit",
+      "ref_id": "****1234",
+      "ref_quality": "masked",
+      "row_index": 0,
+      "txn_date": "2026-11-05"
+    }
+  ]
+}

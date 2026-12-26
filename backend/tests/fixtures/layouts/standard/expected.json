@@ -1,0 +1,19 @@
+{
+  "categories": {},
+  "checks": [],
+  "metadata": {
+    "account_masked": "7679",
+    "period": "2026-11-01 to 2026-11-30"
+  },
+  "rows": [
+    {
+      "amount_paise": 25000,
+      "channel": "UPI",
+      "direction": "debit",
+      "ref_id": "412345678901",
+      "ref_quality": "full",
+      "row_index": 0,
+      "txn_date": "2026-11-05"
+    }
+  ]
+}

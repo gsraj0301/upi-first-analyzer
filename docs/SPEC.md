@@ -127,7 +127,7 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 | `vpa` | text? | VPA where extractable/unmasked |
 | `counterparty` | text? | normalized display name (trimmed; no bank/legal suffix removal in raw field) |
 | `remarks` | text? | narration trailing remark / GPay remark |
-| `linked_account_hint` | text? | UPI side: normalized hint (e.g., `bank:hdfc:7679`, `other:bank`, `card:sbi`) |
+| `linked_account_hint` | text? | UPI side: canonical hint `bank:<slug>:<last4>` (e.g. `bank:hdfc:7679`, `bank:bank_of_india:0785`), card `card:<slug>` (e.g. `card:sbi`), `unknown` when a hint was present but unrecognised, `null` when absent |
 | `app_status` | `success \| failed \| pending`? | UPI side only (GPay statements usually only contain successes) |
 | `txn_type` | `payment \| refund \| self_transfer \| other` | from narration/hints |
 | `is_fee` | bool | set by F rules / confirm |
@@ -289,7 +289,16 @@ Common: same-origin `/api`, JSON; cookie session; `X-CSRF-Token` required for `P
 ## 9. Errors, flags & states
 
 ### 9.1 Row checks (non-blocking `warn`, blocking `error`)
-Examples: `N01_unparsed_date` (error), `N02_unparsed_amount` (error), `N03_missing_direction` (error), `V04_balance_mismatch` (error on that row), `V05_opening_balance_missing` (warn), `V06_date_out_of_order` (warn), `V03_duplicate_row` (warn), `N06_ref_masked` (warn), `N10_unknown_bank_hint` (warn). User fixes flagged rows to make them `ok` or marks `skipped`; confirm requires final zero error rows.
+Each check is `RowCheck(row_index, rule_id, code, severity, message, fields=())`:
+`rule_id` is the stable catalog ID (`N01`–`N11`, `V01`–`V09`), `code` is a semantic machine code, `severity` is `warn` or `error`, `message` is user-facing plain language, and `fields` lists affected cell names. `row_index` is 0-based within the document; answer keys and API row refs use 1-based ordinals.
+
+Any row with at least one check gets `status=flagged`; rows with an error cannot be confirmed until fixed or skipped (warn-only rows remain flagged for review and may be confirmed). Checks are merged from row parsers and document validators (`V01`–`V09`) without mutating frozen rows. Catalog codes implemented in Phase 1:
+
+- Normalization (`N`): `N01/unparsed_date` (error), `N02/unparsed_amount` (error; includes zero/negative-column amounts), `N03/missing_direction` (error; missing/ambiguous direction, i.e. neither side populated or no marker/sign), `N06/ref_masked` (warn), `N06/ref_missing` (warn), `N10/unknown_bank_hint` (warn).
+- Validation (`V`): `V01/required_fields` (error), `V02/date_sanity` (warn), `V03/duplicate_row` (warn on later duplicate rows), `V04/balance_mismatch` (error), `V05/opening_balance_missing` or `V05/balance_unavailable` (warn), `V06/date_out_of_order` (warn), `V07/conflicting_direction` (error; both withdrawal and deposit populated), `V08` file-level caps (`file_too_large`, `too_many_rows`, etc. — see §9.2), `V09/totals_mismatch` (warn at run setup).
+Channel (`N04`), tokenization (`N05`), VPA (`N07`), party (`N08`), app status (`N09`) and fee candidate (`N11`) are stored on the normalized transaction or metadata rather than emitted as `RowCheck`s.
+
+Examples: `V04` on that row is error; `V05` opening missing and `V06` out-of-order are warns; `V03` duplicate warn; `N06` masked/missing ref warn; `N10` unknown hint warn; `V07` conflicting direction error. User fixes flagged rows to make them `ok` or marks `skipped`; confirm requires final zero error rows.
 
 ### 9.2 File-level errors (422, no partial persist)
 `file_too_large`, `too_many_rows`, `unsupported_file_type`, `pdf_password_required`, `pdf_password_invalid`, `no_transactions_found`, `header_not_found`, `not_a_statement`, `provider_mismatch`, `parse_failed`.
@@ -304,7 +313,9 @@ Document referenced by a run: `409 document_in_use` unless `force=true` (removes
 
 ## 10. Synthetic data specification (CI + golden tests)
 
-`tools/synth` (Phase 1) is a seeded deterministic generator emitting for each scenario: HDFC-style Excel/CSV, GPay-format PDF/table, and `answer_key.json` with expected groups/open items/fees/categories. No real customer data is ever committed.
+`tools/synth` (Phase 1) is a seeded deterministic generator emitting for each scenario: HDFC-style Excel/CSV (`.xls`, `.xlsx`, `.csv`), a structured GPay-shaped table in Phase 1 (`upi.json` + `upi.csv`; GPay PDF/HTML layout variants arrive in Phase 3b), and `answer_key.json` with expected checks/groups/open items/fees/categories. DIFF-safe JSON is sorted and `.xlsx` archives have fixed timestamps so `--all` output is byte-identical across runs. No real customer data is ever committed.
+
+Phase 1 fixture locations: scenario golden tests generate all 21 scenarios into temporary directories (`backend/tests/golden/`); the 12 layout-variation fixtures are committed under `backend/tests/fixtures/layouts/<variant>/` with `bank.xls`/`bank.xlsx`/`bank.csv` (multi-sheet: xlsx + CSV) and `expected.json` (0-based `row_index` and ISO `txn_date`; only keys present in expected are compared).
 
 ### 10.1 Scenarios (`scenario id → expectation`)
 | Scenario | Covers |
@@ -326,7 +337,7 @@ Document referenced by a run: `409 document_in_use` unless `force=true` (removes
 | `duplicate_bank_row` | Duplicate row → V03 warn, one skipped by user |
 | `broken_balance_row` | Corrupted balance → V04 error, user fixes |
 | `wrapped_pdf_narration` | GPay multi-line remark/UPI Circle → parsed correctly |
-| `password_pdf` | Encrypted PDF → password prompt path |
+| `password_pdf` | Encrypted GPay statement → password prompt path; Phase 1 fixture has `upi.json` meta `{"encrypted": true, "requires_password": true}` and empty rows, answer key `expected_error: {"stage": "upi_extract", "code": "pdf_password_required"}` (PDF writer/parser is Phase 3b) |
 | `mixed_channels_bank` | NEFT/IMPS/POS/ACH/BILLPAY rows → O05 open (not UPI, not fee) |
 | `gst_rounding` | Odd fee amounts → 18% half-up paise rounding tests |
 
@@ -334,7 +345,7 @@ Document referenced by a run: `409 document_in_use` unless `force=true` (removes
 Column renames (`Withdrawal Amt.` / `Debit` / `Amount`), reordered columns, extra preamble/footer rows, single amount column with `DR/CR` suffix or sign, slash vs hyphen narrations, `DD/MM/YY` / `DD-MM-YYYY` / `DD Mon YYYY` dates, Excel serial dates, Indian comma amounts, multi-sheet workbooks, multi-page PDFs with repeated headers, remark wraps, masked refs/VPA.
 
 ### 10.3 Answer-key contract
-`answer_key.json` lists `{groups: [{type, rule_id, status, bank_row, upi_row|upi_rows, amount_paise}], open_items: [{row, side, reason_code}], fees: [{bank_row, fee_type, fee_paise, gst_paise?}], categories: {...}}`. CI asserts exact match of types/rule IDs/reasons; metric = 100% on unambiguous scenarios, zero forced matches.
+`answer_key.json` lists `{scenario, seed, ruleset_version, bank: {parser_id, parser_version, row_count, checks: [{row, rule_id, code, severity}]}, upi: {...}, skip_rows: [{side, row}], groups: [{type, rule_id, status, bank_row, upi_row|upi_rows, amount_paise, ...}], open_items: [{row, side, reason_code}], fees: [{bank_row, gst_bank_row?, rule_id, fee_type, fee_paise, gst_paise?, status}], categories: {"bank:1": category, "upi:1": category}, expected_error: {stage, code} | null}`. Row refs in answer keys are 1-based ordinals per side (backend `row_index` is 0-based); `upi_row`/`gst_bank_row` may be `null`. `expected_error` is non-null only for `password_pdf` in Phase 1. CI asserts exact check/type/rule-ID/reason matches against the pipeline; metric = 100% on unambiguous scenarios, zero forced matches.
 
 ---
 

@@ -78,6 +78,13 @@ User placed `sample/` containing a real masked HDFC `.xls` statement (Nov 2026) 
 - User chose **Private Session by default, optional account** (via question tool) and confirmed they have the **unmasked HDFC original** locally.
 - User asked for docs: `ARCHITECTURE.md`, `SPEC.md`, `PHASE.md`, `RULES.md`, `MEMORY.md` (this file), `TRUST_PRIVACY.md` and to proceed with Phase 0.
 
+### 2.6 Phase 1 implementation (2026-12-26)
+- Implemented deterministic core pipeline and synthetic fixtures per `PHASE.md` Phase 1; no DB/API/UI/matching-engine work.
+- **Generator (`tools/synth`)**: emits per scenario HDFC-shaped `bank.xls`/`bank.xlsx`/`bank.csv`, GPay-shaped structured `upi.json`/`upi.csv` (PDF writer/parser deferred to Phase 3b), and `answer_key.json`. Added `--all`, `--layouts-only`, `--scenario`, `--out`, `--seed`; `--list` remains stdlib-only (subprocess test confirms no `openpyxl`/`xlwt`/generator import). 21 scenarios and 12 layout variants (`backend/tests/fixtures/layouts/`, committed synthetic fixtures). `writes.py` normalizes `.xlsx` zip timestamps and `docProps/core.xml` modified time → `--all` runs are byte-identical.
+- **Schemas/processing**: `app/schemas/{common,table}.py` (`NormTxn`, `ProcessedRow`, `RowCheck`, `StatementMeta`); `app/analysis/money.py` (integer paise, Indian grouping, `gst_18` half-up, no floats); extractors (CSV/XLS/XLSX, binary sniff rejection, parse-error wrapping, caps, parity across formats); HDFC mapping (synonyms, preamble metadata, multi-sheet, blank/mask/footer skipping, mapping errors); normalizers for N01–N11; validators for V01–V09 returning pure keyed dicts.
+- **Decisions made during implementation**: `RowCheck` carries semantic `code` in addition to catalog `rule_id`; hint canonical form `bank:<slug>:<last4>` / `card:<slug>` / `"unknown"` / `None`; N03 = missing/ambiguous direction, V07 = conflicting bank direction (both populated); N11 fee candidate uses longest pattern (catalog order tie-break), stored on `NormTxn.fee_candidate_type`, never sets `is_fee`; V02 tolerates dates up to `period_end + 1 day`; VPA regex excludes hyphens (`[A-Za-z0-9._*]+@...`) so hyphen-delimited narrations parse cleanly; UTR regex remains 16–22 alphanumeric (`^[A-Z0-9]{16,22}$`) so mixed-channel fixture uses 22-char UTRs; `password_pdf` scenario is meta `{"encrypted": true, "requires_password": true}` with empty rows and `expected_error {"stage": "upi_extract", "code": "pdf_password_required"}`; pipeline flags any row receiving checks and merges validator results for both bank and UPI docs; blank rows with only delimiter separators are skipped in mapping.
+- **Tests**: added `tests/factories.py`, unit tests (`test_validators`, `test_extractors`, `test_hdfc_mapping`, `test_gpay_structured`, `test_rule_matrix` with positive+negative for every N01–N11/V01–V09, AST purity check), golden tests (`test_synth_scenarios`, `test_layouts`, `test_synth_cli`); `pytest` → 206 passed; `ruff` clean; `mypy app/analysis app/schemas app/processing` clean; CLI `--all` determinism verified via `diff -rq`; CI workflow gained synth `--all` smoke step. No commit/push made for Phase 1 (awaiting user request).
+
 ---
 
 ## 3. Locked decisions register
@@ -104,6 +111,10 @@ User placed `sample/` containing a real masked HDFC `.xls` statement (Nov 2026) 
 | D18 | Docs set | `ARCHITECTURE.md`, `SPEC.md`, `PHASE.md`, `RULES.md`, `MEMORY.md`, `TRUST_PRIVACY.md` under `docs/` | this repo |
 | D19 | Product name | Working title "UPI-First Finance Analyzer" (final name TBD) | SPEC §14 |
 | D20 | Deployment | Render Free web + Neon Free Postgres, Singapore; `render.yaml`; Docker single service | ARCH §11, D11 |
+| D21 | Phase 1 GPay fixture | Structured `upi.json` + `upi.csv` only; GPay PDF writer/parser + encrypted PDF path deferred to Phase 3b (`password_pdf` uses meta + `expected_error`) | SPEC §10.1, PHASE 1 |
+| D22 | Row-check object | `RowCheck(row_index, rule_id, code, severity, message, fields=())`; row flagged if any check; errors block confirm | SPEC §9.1, RULES §3.2 |
+| D23 | Hint format | `bank:<slug>:<last4>`, `card:<slug>`, `unknown` (present but unrecognised), `None` (absent) | SPEC §5, RULES N10 |
+| D24 | Direction checks | N03 = missing/ambiguous direction; V07 = conflicting direction (both withdrawal and deposit populated) | RULES N03/V07 |
 
 ---
 
@@ -187,9 +198,11 @@ npm install
 npm run dev
 npm run lint && npm run typecheck && npm run build
 
-# synthetic tooling (from repo root)
+# synthetic tooling (from repo root; use backend venv for third-party writers)
 python3 -m tools.synth.cli --list
-python3 -m tools.synth.cli --scenario happy_exact_ref --out /tmp/synth --seed 42
+backend/.venv/bin/python -m tools.synth.cli --scenario happy_exact_ref --out /tmp/synth --seed 42
+backend/.venv/bin/python -m tools.synth.cli --layouts-only --out /tmp/upi-layouts
+backend/.venv/bin/python -m tools.synth.cli --all --out /tmp/upi-synth --seed 42
 
 # docker local (when Docker available)
 docker compose up db
@@ -202,7 +215,8 @@ docker build -t upi-analyzer .
 
 - **2026-12-26** — Planning completed across sessions; docs written (Phase 0 deliverables); repo scaffolded (backend FastAPI skeleton + tests + alembic, frontend React/Vite/TS/Tailwind/Chart.js shell, `tools/synth` stub, Dockerfile, compose, render.yaml, CI, `.gitignore`); local verification of Phase 0 gates recorded in `PHASE.md`.
 - **2026-12-26 (verification)** — Phase 0 gates passed locally: ruff/mypy/pytest (2 passed)/alembic upgrade on SQLite/synth `--list` (21 scenarios); frontend lint/typecheck/build clean on Node 18.19.1 after pinning ESLint toolchain (avoided ESLint 9.39 transitive packages requiring Node 20+); `git init -b main` done, `sample/` confirmed ignored, **no commit**. Docker CLI absent locally → image build deferred to Phase 4 / Q9. Doc inconsistencies fixed: ARCH "Patent DB" typo, `category_rule` added to SPEC/ARCH transactions, `fee_adjusted_match` scenario added, O99 fallback aligned.
-- Next: **Phase 1** — implement `tools/synth` generator + answer keys, HDFC Excel extraction/mapping/normalisation/validation, money helpers, golden + property tests.
+- **2026-12-26 (Phase 1)** — Implemented synthetic generator (+ deterministic xlsx), schemas, money helpers, extractors, HDFC mapping, N01–N11 normalizers, V01–V09 validators, pipeline, tests (206 passed; ruff/mypy clean; `--all` byte-deterministic); committed synthetic layout fixtures regenerated; docs (SPEC/RULES/PHASE/MEMORY) synced; CI synth smoke added. **Phase 1 code uncommitted** awaiting user request.
+- Next: **Phase 2** — upload → preview/fix, Private Session/auth, privacy APIs, DB models/migrations, frontend flow, security hardening tests (see `PHASE.md`).
 
 ---
 
@@ -211,3 +225,4 @@ docker build -t upi-analyzer .
 | Date | Change |
 |---|---|
 | 2026-12-26 | Initial creation: conversation log, decisions D1–D20, sample facts, working agreements, open questions |
+| 2026-12-26 | Added §2.6 Phase 1 implementation log, decisions D21–D24, Phase 1 phase-log entry, updated useful commands |

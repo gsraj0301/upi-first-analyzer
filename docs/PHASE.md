@@ -77,24 +77,29 @@
 **Goal:** a deterministic synthetic generator and a validated HDFC Excel pipeline that runs standalone, with zero UI/DB coupling in the core logic.
 
 ### Deliverables
-- [ ] `tools/synth`: seeded generator producing per scenario → HDFC-style `.xls`/`.xlsx`/CSV + GPay-style table/PDF + `answer_key.json`; scenarios §10.1 of `SPEC.md` and layout variations §10.2; CLI `--scenario`, `--all`, `--out`, `--seed`, `--list`; deterministic bytes/seed where possible.
-- [ ] Canonical schemas (`app/schemas`): `NormTxn`, `ExtractedTable`, row checks, document metadata, reconciliation result types.
-- [ ] `app/processing/extractors`: CSV, XLS/XLSX (header detection by semantic names anywhere in sheet; skip preamble/mask/footer; multi-sheet), file sniffing; adapter base (`parser_id`, `parser_version`).
-- [ ] `app/processing/mapping`: HDFC provider template (column synonyms, variants: withdrawal/deposit vs single amount + DR/CR).
-- [ ] `app/processing/normalizers`: N01–N11 rules — dates, amounts → paise, direction, channel, tokenizer, ref/RRN extraction (`ref_quality`), VPA, counterparty, remarks, app status (GPay table), linked-account hint, prepass fee tokens.
-- [ ] `app/processing/validators`: V01–V09 — required fields, date sanity, duplicates, balance chain, opening/closing check, monotonic dates, caps; row checks shape.
-- [ ] `app/analysis/money.py`: paise parsing/formatting, `gst_18` half-up, arithmetic helpers (no floats).
-- [ ] Tests: unit table tests for every N/V rule, property tests (hypothesis) for balance chain + money round-trip, parser fixtures for HDFC layouts (synthetic files committed under `backend/tests/fixtures/`), golden generator tests.
-- [ ] CI extended: generator + parser + validator tests.
+- [x] `tools/synth`: seeded deterministic generator producing per scenario → HDFC-style `.xls`/`.xlsx`/CSV + GPay-shaped structured JSON/CSV (Phase 1 scope; PDF writer/parser deferred to Phase 3b) + `answer_key.json`; scenarios §10.1 of `SPEC.md` and 12 layout variations §10.2; CLI `--scenario`, `--all`, `--layouts-only`, `--out`, `--seed`, `--list` (stdlib-only list); deterministic JSON sorting and `.xlsx` normalized archives so `--all` is byte-identical.
+- [x] Canonical schemas (`app/schemas/common.py`, `table.py`): `NormTxn`, `ProcessedRow`, `RowCheck`, `StatementMeta`, document metadata, extraction/raw-table types.
+- [x] `app/processing/extractors`: CSV, XLS/XLSX (header detection by semantic names anywhere in sheet; skip preamble/mask/footer; multi-sheet), magic/sniffing (`_decode_text` rejects binary/NUL, wraps parse failures), caps; adapter base (`parser_id`, `parser_version`).
+- [x] `app/processing/mapping`: HDFC provider template (header synonyms, preamble metadata, multi-sheet, variants: withdrawal/deposit vs single amount + DR/CR/sign, Indian grouping, date formats incl. Excel serial).
+- [x] `app/processing/normalizers`: N01–N11 rules — dates, amounts → paise, direction, channel, tokenizer, ref/RRN extraction (`ref_quality`), VPA, counterparty, remarks, app status + txn type, linked-account hint, prepass fee tokens (longest pattern wins).
+- [x] `app/processing/validators`: V01–V09 — required fields, date sanity (1-day settlement tolerance), duplicates, balance chain, opening balance presence, monotonic dates, conflicting direction; pure keyed dicts merged by `pipeline._merge_checks`; file caps V08.
+- [x] `app/analysis/money.py`: paise parsing/formatting (Indian grouping), `gst_18` half-up, arithmetic helpers (no floats).
+- [x] Tests: unit tests for every N/V rule (positive + negative matrix), hypothesis properties for money/balance, extractor tests, parser fixtures for 12 HDFC layout variants committed under `backend/tests/fixtures/layouts/`, golden generator tests (21 scenarios + answer-key contract + determinism + CLI).
+- [x] CI extended: generator + parser + validator + golden tests run in backend pytest; synth smoke step in `.github/workflows/ci.yml`.
 
 ### Exit criteria
-- All synthetic HDFC scenarios parse with expected row counts, zero unexplained balance mismatches, corrupted rows flagged per answer keys.
-- Layout-variation fixtures pass without code changes.
-- Zero `float` usage in money paths (grep/review); pandas not imported in `analysis/`.
-- Coverage of N/V rules by tests (every rule ID has at least one positive and negative case).
+- [x] All 21 synthetic HDFC scenarios parse with expected row counts, zero unexplained balance mismatches, corrupted/duplicate rows flagged per answer keys (pipeline checks == answer-key checks for every scenario).
+- [x] Layout-variation fixtures (12 variants × available formats) pass without code changes.
+- [x] Zero `float` usage in money paths (AST purity test); pandas not imported in `analysis/` or `processing/`.
+- [x] Coverage of N/V rules by tests (every rule ID has a positive and negative case in `tests/unit/test_rule_matrix.py`).
 
 ### Explicitly not in Phase 1
-DB models/migrations, API endpoints beyond health, UI, matching engine, GPay PDF parser.
+DB models/migrations, API endpoints beyond health, UI, matching engine, GPay PDF parser/writer (encrypted `password_pdf` scenario is represented by JSON meta + `expected_error` only). Fee/category engines are Phase 3a; Phase 1 stores only fee candidates/category ground truth in answer keys.
+
+### Phase 1 verification (2026-12-26, local machine)
+- Backend: `.venv/bin/ruff check .` clean; `.venv/bin/mypy app/analysis app/schemas app/processing` clean (22 source files); `.venv/bin/pytest` → **206 passed** (unit, property, golden, layout, CLI, purity).
+- Synth CLI: `python3 -m tools.synth.cli --list` → 21 scenario IDs without third-party imports (subprocess test asserts `openpyxl`/`xlwt`/generator not imported); `--scenario` unknown → exit 2; two `--all --out` runs at seed 42 byte-identical (`diff -rq` exit 0); layout fixtures regenerated in `backend/tests/fixtures/layouts/` (12 variants).
+- Key implementation decisions recorded in `MEMORY.md` §2.6/§3: structured GPay fixture in Phase 1; `RowCheck` gains semantic `code`; canonical hints `bank:<slug>:<last4>`/`card:<slug>`/`unknown`; N03 missing vs V07 conflicting direction; N11 longest-pattern fee candidate; V02 1-day settlement tolerance; deterministic `.xlsx` writer.
 
 ---
 
@@ -200,7 +205,8 @@ OCR of scanned images, PhonePe/Paytm adapters, PDF layout changes beyond fixture
 | Backend lint | `cd backend && .venv/bin/ruff check .` |
 | Backend types | `cd backend && .venv/bin/mypy app/analysis` |
 | Backend tests | `cd backend && .venv/bin/pytest -q` |
-| Synth CLI | `python3 -m tools.synth.cli --list` |
+| Synth CLI list | `python3 -m tools.synth.cli --list` |
+| Synth full run | `backend/.venv/bin/python -m tools.synth.cli --all --out /tmp/upi-synth --seed 42` (from repo root) |
 | Frontend lint | `cd frontend && npm run lint` |
 | Frontend types | `cd frontend && npm run typecheck` |
 | Frontend build | `cd frontend && npm run build` |
