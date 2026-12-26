@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: upi-finance-analyzer
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      - key: STATIC_DIR
+        value: /app/static
+      - key: DATABASE_URL
+        sync: false
+      - key: MIGRATION_DATABASE_URL
+        sync: false
+      - key: APP_SECRET
+        sync: false

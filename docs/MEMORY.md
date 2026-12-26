@@ -1,0 +1,213 @@
+# MEMORY — Conversation Context & Decision Log
+
+**Project:** UPI-First Finance Analyzer (working title)
+**Maintained for:** future sessions / any collaborator or agent picking this up
+**Started:** 2026-12-26
+**Privacy note:** this file contains **no PII** from real statements (no account numbers beyond masked last-4, no names, emails, phone numbers, URNs or full refs). Real sample files live only in gitignored `sample/` on the owner's machine.
+
+> **How to use this file:** read it first after `PHASE.md`; it records *why* decisions were made, what was observed and what is still open. Update the changelog (§10) whenever a decision changes or a phase exit is met.
+
+---
+
+## 1. Project in one paragraph
+
+A mobile-friendly web app (SaaS) where an individual uploads their **bank statement** (HDFC Excel; PDF later) and their **UPI app statement** (Google Pay PDF), the app extracts and validates both, reconciles them deterministically, detects hidden bank fees/charges, categorises spending, and explains every match and mismatch in plain language with evidence (original line + rule). Money logic is deterministic, testable code; **AI is never used for calculation, matching or confirmation** (layout helper deferred to v2 and restricted to headers + masked skeleton). Working folder: `/home/raj/Documents/Intern projects/UPI_first_Analyzer`.
+
+---
+
+## 2. Chronological conversation log (2026-12-26)
+
+### 2.1 Initial brief
+- User presented a full project brief: problem (bank vs UPI records rarely match; late/batched settlement, fees/GST, refunds, failed txns, unreadable narrations like `UPI/4521/shop@okaxis`; hidden charges; Excel reconciliation), users (individuals, small merchants, accountants), flow (upload → preview/fix → analysis → dashboard → export), architecture (React → FastAPI → processing → analysis → Postgres; optional AI layout helper from processing using masked data only), stack (React+Tailwind+Chart.js, FastAPI, PostgreSQL/SQLite prototype, pandas, pdfplumber/PyMuPDF, openpyxl, RapidFuzz, pytest, Git), design rules (deterministic money code; AI never calculates; extraction in layers; running-balance check; matching order ref → amount → fee-adjusted → batch; evidence; privacy: no bank logins/PIN/OTP, mask account numbers, delete raw files, per-user isolation, password-protected PDFs, DPDP awareness), build phases 1–4, and open items (name, hosting, target users, banks; no real data → synthetic).
+- User asked for the whole plan first + suggestions to improve it.
+
+### 2.2 First plan pass — suggestions and early answers
+Assistant inspected empty folder, researched (UPI app export availability, narration/RRN formats, hosting free tiers), and proposed: model unmatched by reason (UPI apps only show their own app's payments), reconciliation groups with rule IDs/evidence, RRN as primary key (not UTR) with per-bank narration parsing, integer paise + fee catalog with 18% GST, structured-input-first MVP, synthetic generator with ground-truth answer keys as top investment, pipeline lineage + validation gates, deletion/masking/DPDP controls, sync processing, SQLite→Postgres via Alembic, owner scoping tests, deterministic categories + user overrides, Excel/PDF exports with evidence appendix, free-tier hosting options.
+
+User answers:
+- Target user v1: **Individuals**.
+- First data pair: **HDFC + GPay PDFs** (despite the two structured files option being recommended; user chose realistic pair).
+- PDF parsing: **defer to Phase 3**.
+- AI layout helper: **defer to v2**.
+- Hosting: asked for pros/cons of free options.
+
+Interpretation locked: both real targets are PDFs eventually, but the structured end-to-end loop is proven first using Excel + a structured GPay-shaped fixture from the synthetic generator; GPay PDF parser is Phase 3b.
+
+### 2.3 Hosting research and decision
+Researched Dec 2026 free tiers:
+- **Render Free**: 750 instance-hrs/mo, 512 MB, sleeps after 15 min idle (~1 min wake), no persistent disk, free Postgres **expires after 30 days**, 5 GB/mo bandwidth (suspends if exceeded without card), outbound SMTP ports blocked, Singapore region, no card needed, commercial use OK.
+- **Neon Free**: 1 GB storage/project, 100 CU-hrs/project/mo, scale-to-zero after 5 min, no expiry/pause; regions include Singapore (`aws-ap-southeast-1`), **no Mumbai**.
+- **Fly.io Free**: $5/mo usage with card ($1 one-time 7 days without card), smallest 256 MB machine $2.19/mo fits, Mumbai `bom`, billing cliff after $5; managed PG $4 extra doesn't fit comfortably.
+- **Railway**: $5/mo credits, no card, sleeps 5–10 min.
+- **Vercel Hobby**: free but personal/non-commercial → Pro (~$20) for SaaS; use Cloudflare Pages for free commercial static hosting if needed.
+- **Supabase Free**: **Mumbai region available**, 500 MB, pauses after 7 days inactivity (manual restore).
+- **Google Cloud Run**: always-free 2M req/mo, 180k vCPU-s, 360k GiB-s, scale to zero, **Mumbai `asia-south1`** Tier-1 for free-tier compute, needs billing card; free egress allowance is North-America only (Mumbai egress negligible at MVP).
+- Oracle Always Free (Mumbai ARM VM) free but self-managed/card friction; Koyeb new accounts require Pro $29 → rejected.
+
+User said "Render and Neon is also interesting"; asked "finally Neon for deployment or Render which one" — clarified they are complementary: Render hosts the Docker app, Neon is the database. **Locked MVP stack: Render Free (web, Singapore) + Neon Free (Postgres, Singapore) + Neon pooled URL for app / direct URL for migrations.** Alternative if India residency needed later: Cloud Run Mumbai + Supabase Mumbai (no code change, Docker portable).
+
+### 2.4 Real samples placed; findings
+User placed `sample/` containing a real masked HDFC `.xls` statement (Nov 2026) and GPay statement PDF (Nov 2026). Assistant inspected read-only (no raw PII reproduced in docs):
+
+**HDFC `.xls`** (legacy BIFF → needs `xlrd`, not openpyxl):
+- Sheet `Sheet 1`, 163 rows × 7 cols; preamble rows 0–19 with account/branch/period metadata (`Statement From 01/11/2026 To 30/11/2026`, account masked, email/phone masked); **header row 20**: `Date, Narration, Chq./Ref.No., Value Dt, Withdrawal Amt., Deposit Amt., Closing Balance`; row 21 all-asterisk mask; **data rows 22–144 = 123 txns**; footer rows with GSTN/registered office/`--- End Of Statement ---`.
+- 118 DR / 5 CR; channels: UPI 115 (114 DR, 1 CR), NEFT 4 (3 CR, 1 DR), IMPS 1 CR, POS 1 DR, ACH 1 DR, IB BILLPAY 1 DR.
+- Balance chain: **0 mismatches** over all 123 rows.
+- Narration is **hyphen-delimited** `UPI-<name>-<VPA>-<bank/IFSC code>-<ref>-<remark>` with variable segment count (3–7; 6 common, names/remarks contain hyphens); ref and VPA are `*`-masked in this copy.
+- Non-UPI rows (NEFT/IMPS/POS/ACH/IB) include some readable names in the masked copy → do not share further; keep local.
+- No genuine bank fees this month; 4 naive keyword hits (`AMB`) were false positives inside a counterparty name → fee patterns must be token/segment-anchored.
+
+**GPay PDF** (13 pages, A4, text-based, opens without password, empty metadata):
+- `pdfplumber.extract_tables()` is useless (empty/degenerate); default `extract_text` merges words (`Paidto…`, `UPIreferencenumber:`) → need `extract_text(x_tolerance=2, y_tolerance=3)` or `extract_words` and regex on lines.
+- **125 txn blocks**, each a date-anchored block: date line + detail (`Paid to` / `Received from` / `Self transfer to` + name + `₹amount`), time + `UPI reference number: <12 digits>`, bank line (`Paid by HDFC Bank 7679` / `Paid to Bank of India 0785` / `Paid by Bank of India …` / `Paid by State Bank of India XX84 | RuPay credit card`), optional `| Paid for … with UPI Circle` (73 rows).
+- Counts: 116 paid, 8 received, 1 self-transfer. Linked hints: 112 from the reconciled HDFC account (111 paid + 1 self-transfer); 8 receipts → another linked bank account; 2 paid from another linked bank account; 3 paid from an SBI RuPay credit card. GPay refs are **unmasked** 12-digit in this sample. 4 amounts have decimals. No failed/pending/refund/cashback rows this month.
+- Repeated page headers/footers (`Transaction statement`, summary `Sent ₹69,925.39 Received ₹33,946`, `Page X of 13`, note text).
+
+**Manual reconciliation result (recorded as local acceptance expectation, `SPEC.md §11.1`):**
+- Matching by same date + same amount (multiset): **112 / 114 HDFC UPI debits matched** GPay HDFC-linked debits; all same-day; exact amounts; 0 GPay leftovers. Sum HDFC UPI DR ₹51,411.84 vs GPay HDFC-linked debits ₹50,357.84 (gap = ₹959 + ₹95 = ₹1,054).
+- Bank-only: 2 UPI debits on 10 Nov (₹959 and ₹95; one remark "BREAKFAST", normal UPI narration shapes → other UPI app) → O10; 1 UPI credit ₹144.25 on 13 Nov → O10; 8 non-UPI bank rows (ACH ₹16,839; IB BILLPAY ₹2,500; POS ₹2,000; NEFT DR ₹18,000 "OCT RENT"; NEFT CR ₹3,000/₹4,900/₹20,000; IMPS CR ₹30,000) → O05.
+- App-only: 13 GPay rows → O03 (8 receipts to other account, 2 paid from other account, 3 from credit card).
+- **Hidden charges: none in this month.** Fee detection must be proven with synthetic fixtures.
+- With **unmasked HDFC original (user has it locally)**: the 112 pairs should surface as **M1 exact** via full RRNs; with masked copy they surface as **M5 likely** (amount+date+party).
+
+### 2.5 Generalisation, hidden charges, trust & privacy discussion
+- User: "don't optimize code for only this excel/pdf; learn from this and be ready for any HDFC excel and GPay pdf. Do you require more samples?" → Answer: one sample per side is enough for MVP; tolerant layout detection, grammar-based narration parsing, word-coordinate PDF parsing, provider adapters, synthetic layout-variation tests; optional future samples (second month with fees/refunds, other account type, HDFC PDF).
+- User asked whether hidden charges appear in the sample and whether sample reconciliation is needed → answered: none found; run reconciliation on it as a local acceptance test (not committed); limitation due to masked bank refs.
+- User relayed instructor's ("sir's") two priorities: **trust — why individuals will trust the site; data privacy — how we show we are not stealing/compromising data; top-level security; "that's why we don't have logins and stuff"**.
+- Assistant proposed making **Trust & Privacy a first-class pillar**: no bank logins/OTP; raw never stored + visible Privacy Receipt; Private Session (no signup) by default; What-we-store page + one-click delete; honest evidence-first results; public data-flow/DPDP notice/security page/subprocessor list/security.txt; open-source engine; top-level security baseline (argon2id, CSRF, secure cookies, owner-scoped queries + isolation tests, strict headers/CSP, no PII logs, upload hardening, rate limits, dependency audits, incident runbook, ASVS self-review + friendly external review before launch, claim policy of honest wording only).
+- User chose **Private Session by default, optional account** (via question tool) and confirmed they have the **unmasked HDFC original** locally.
+- User asked for docs: `ARCHITECTURE.md`, `SPEC.md`, `PHASE.md`, `RULES.md`, `MEMORY.md` (this file), `TRUST_PRIVACY.md` and to proceed with Phase 0.
+
+---
+
+## 3. Locked decisions register
+
+| # | Decision | Value | Where documented |
+|---|---|---|---|
+| D1 | v1 target user | Individuals (merchants later, rules M3/schema already support) | SPEC §2 |
+| D2 | First real targets | HDFC bank statement (Excel now, PDF Phase 3b) + Google Pay PDF | SPEC §1, PHASE 3b |
+| D3 | Structured loop before PDFs | HDFC Excel + synthetic GPay-shaped structured fixture → then GPay PDF/HDFC PDF in 3b | PHASE |
+| D4 | AI layout helper | Deferred to v2; headers + masked skeleton only; never money logic | ARCH §4.6, TRUST §2 |
+| D5 | Login model | Private Session (no signup, TTL 24 h) default; optional account (email + argon2) upgrades session | ARCH §5.4, SPEC §6.1, TRUST §4 |
+| D6 | Money | Integer paise (`BIGINT`), positive amounts + direction, Decimal only at parse boundary, GST 18% half-up | RULES §1, SPEC §5.1 |
+| D7 | Matching | Ordered passes P0→M1→M2→M4→M5→M4'→M3→O-rules; auto only unambiguous; suggestions require user decision | RULES §4–5 |
+| D8 | Timing | Window default 2 days; refund window 14 days; fuzzy threshold 85; GST 18% | RULES §2, §6 |
+| D9 | Raw data | Never persisted; derived rows only; account masked to last-4 + HMAC | TRUST §3 |
+| D10 | Retention | Private session data 24 h; account documents 30 days default; user can delete sooner | TRUST §3, SPEC §5.3 |
+| D11 | Data residency | Singapore (Render + Neon) for MVP; India swap documented (Cloud Run Mumbai + Supabase Mumbai) | ARCH §11, TRUST §9 |
+| D12 | Processing | Sync in-request; caps 10 MB / 5 000 rows / 200 pages / 3 docs per owner; lazy purge on requests | ARCH §12 |
+| D13 | Stack | React 18 + Vite 5 + TS + Tailwind 3 + Chart.js 4; FastAPI + SQLAlchemy 2 + Alembic + Pydantic v2; Postgres (Neon) / SQLite local; xlrd, openpyxl, pdfplumber, pandas (plumbing only), RapidFuzz, hypothesis | ARCH §9 |
+| D14 | Providers | Provider adapter per bank/app (`parser_id`/`parser_version`); generic CSV/XLSX/PDF-text + manual column mapping fallback | SPEC §6.2 |
+| D15 | Categories | 17 fixed taxonomy ids; deterministic keyword rules + user rules/overrides; no AI | RULES §7 |
+| D16 | Ruleset versioning | Initial `1.0`; bump on any rule change; stored on runs | RULES §2, §9 |
+| D17 | No email in MVP | Render Free blocks SMTP → password auth only; HTTPS email API later | ARCH §11.3, PHASE |
+| D18 | Docs set | `ARCHITECTURE.md`, `SPEC.md`, `PHASE.md`, `RULES.md`, `MEMORY.md`, `TRUST_PRIVACY.md` under `docs/` | this repo |
+| D19 | Product name | Working title "UPI-First Finance Analyzer" (final name TBD) | SPEC §14 |
+| D20 | Deployment | Render Free web + Neon Free Postgres, Singapore; `render.yaml`; Docker single service | ARCH §11, D11 |
+
+---
+
+## 4. Sample facts quick reference (sanitised)
+
+| Item | Value |
+|---|---|
+| HDFC file | `sample/Acct Statement_7679_26122026_16.16.24.xls` (legacy BIFF; xlrd) |
+| HDFC layout | Header row 20; data rows 22–144 (123); mask row 21; period 01–30 Nov 2026; footer `--- End Of Statement ---` |
+| HDFC columns | Date, Narration, Chq./Ref.No., Value Dt, Withdrawal Amt., Deposit Amt., Closing Balance |
+| HDFC counts | 114 UPI DR, 1 UPI CR, 3 NEFT CR, 1 NEFT DR, 1 IMPS CR, 1 POS DR, 1 ACH DR, 1 IB BILLPAY DR; balance chain 0 mismatches |
+| HDFC narration shape | `UPI-<name>-<VPA>-<bankcode>-<ref>-<remark>`; hyphen delimiter; masked refs/VPA; non-UPI rows partially unmasked (keep private) |
+| GPay file | `sample/gpay_statement_20261101_20261130.pdf` (13 pages, text-based, no password) |
+| GPay block shape | Date line + detail + `₹amount`; time line + `UPI reference number:`; bank line; optional `Paid for … UPI Circle` |
+| GPay counts | 125 txns: 116 paid, 8 received, 1 self-transfer; 112 linked to HDFC acct, 8 receipts to other linked acct, 2 paid from other acct, 3 paid from SBI RuPay card; 73 remarks; 4 decimal amounts; 0 failed/pending/refund |
+| Reconciliation expectation | M1 (unmasked) = 112 matches; O10 = 2 bank UPI DR + 1 bank UPI CR; O05 = 8 non-UPI bank rows; O03 = 13 external GPay rows; fees = 0 |
+| Hidden charges in sample | None |
+| Sample status | `sample/` gitignored; never committed/shared; unmasked HDFC original exists on user's machine |
+
+---
+
+## 5. Working agreements / guardrails for future sessions
+
+1. Read `PHASE.md` + relevant doc before coding; keep docs and code in sync.
+2. **Never commit real statement data** or put it in fixtures/logs/tests; CI uses synthetic only. `sample/` is ignored.
+3. No comments/notes with PII; don't echo sample narrations/names/refs/emails in chat or docs.
+4. Any rule change → bump `RULESET_VERSION` (and parser version if parsing changed) + update `RULES.md` + answer keys.
+5. No floats in money paths; no pandas/AI/DB/HTTP inside `app/analysis`.
+6. Every query owner-scoped; add isolation tests for new endpoints.
+7. New feature must update SPEC/PHASE (and TRUST_PRIVACY if data/purpose/retention changes).
+8. Only commit when the user explicitly asks; verify tests/lint/typecheck before claiming done.
+9. Local toolchain: Python 3.12.3, Node 18.19.1 (keep frontend toolchain Node 18-compatible: Vite 5, ESLint 9), Git 2.43.
+10. When the user says "plan first", present plan + open questions before editing files.
+
+---
+
+## 6. Glossary (quick)
+
+- **Owner**: tenancy principal; `kind=private` (TTL) or `kind=account`.
+- **Private Session**: no-signup default mode; data expires in 24 h.
+- **RRN**: 12-digit UPI reference; primary exact-match key; `ref_quality=full` required for M1.
+- **Linked-account hint**: GPay bank/card line (`Paid by HDFC Bank 7679`, etc.) → `linked_account_hint`; drives O03 (other linked account/card).
+- **Match group**: output unit `{type: exact|fee_adjusted|refund|likely|batch|open, status: auto|suggested|accepted|rejected, rule_id, reason_code?, evidence[]}`.
+- **Open item reasons**: O01 app_failed, O02 app_pending, O03 other_linked_account, O04 bank_charge, O05 bank_missing_in_app_other_channel, O06 amount_diff_ref_match, O07 date_out_of_window, O08 ambiguous_candidates, O09 app_missing_in_bank, O10 bank_missing_in_app, O99 unknown.
+- **Fee findings**: F01 sms_alert_charge, F02 min_balance_penalty, F03 debit_card_fee, F04 statement_passbook_charge, F05 mandate_bounce, F06 cheque_return, F07 pg_settlement_fee, F08 cash_branch_service_charge, F09 gst_on_fee, F10 fee_plus_gst_pair, F11 suspected_charge.
+- **Privacy Receipt**: per-upload DB-truth summary of what was read/stored/discarded + expiry.
+
+---
+
+## 7. Open questions / pending decisions
+
+| # | Item | Owner | Status |
+|---|---|---|---|
+| Q1 | Final product name, domain, pricing | User | Open (working title in use) |
+| Q2 | Legal entity / real identity + grievance officer email + security contact | User | Open — required before public launch |
+| Q3 | Residency: stay Singapore free stack or switch to India stack before external users | User | Open — free stack OK for personal/sample testing with disclosure |
+| Q4 | Second sample(s): another HDFC month with fees/charges or refunds, HDFC PDF statement | User | Optional, would strengthen Phase 3b fixtures |
+| Q5 | Password reset/email verification path (HTTPS email API) | User | Open — post-MVP |
+| Q6 | TOTP 2FA for accounts | User | Backlog |
+| Q7 | Whether to open-source parser/engine publicly | User | Suggested as trust measure; not decided |
+| Q8 | Legal review of DPDP notice/consent/breach procedure | User | Before public launch |
+| Q9 | Docker build verification on a machine with Docker | Dev | Phase 0/4 — verify if Docker available locally |
+
+---
+
+## 8. Useful commands
+
+```bash
+# backend (from repo root)
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+.venv/bin/uvicorn app.main:app --reload
+.venv/bin/pytest -q
+.venv/bin/ruff check .
+.venv/bin/mypy app/analysis
+
+# frontend (from repo root)
+cd frontend
+npm install
+npm run dev
+npm run lint && npm run typecheck && npm run build
+
+# synthetic tooling (from repo root)
+python3 -m tools.synth.cli --list
+python3 -m tools.synth.cli --scenario happy_exact_ref --out /tmp/synth --seed 42
+
+# docker local (when Docker available)
+docker compose up db
+docker build -t upi-analyzer .
+```
+
+---
+
+## 9. Phase log
+
+- **2026-12-26** — Planning completed across sessions; docs written (Phase 0 deliverables); repo scaffolded (backend FastAPI skeleton + tests + alembic, frontend React/Vite/TS/Tailwind/Chart.js shell, `tools/synth` stub, Dockerfile, compose, render.yaml, CI, `.gitignore`); local verification of Phase 0 gates recorded in `PHASE.md`.
+- **2026-12-26 (verification)** — Phase 0 gates passed locally: ruff/mypy/pytest (2 passed)/alembic upgrade on SQLite/synth `--list` (21 scenarios); frontend lint/typecheck/build clean on Node 18.19.1 after pinning ESLint toolchain (avoided ESLint 9.39 transitive packages requiring Node 20+); `git init -b main` done, `sample/` confirmed ignored, **no commit**. Docker CLI absent locally → image build deferred to Phase 4 / Q9. Doc inconsistencies fixed: ARCH "Patent DB" typo, `category_rule` added to SPEC/ARCH transactions, `fee_adjusted_match` scenario added, O99 fallback aligned.
+- Next: **Phase 1** — implement `tools/synth` generator + answer keys, HDFC Excel extraction/mapping/normalisation/validation, money helpers, golden + property tests.
+
+---
+
+## 10. Changelog for this file
+
+| Date | Change |
+|---|---|
+| 2026-12-26 | Initial creation: conversation log, decisions D1–D20, sample facts, working agreements, open questions |
