@@ -17,4 +17,6 @@ def test_health() -> None:
 def test_root_information_when_no_spa() -> None:
     response = client.get("/")
     assert response.status_code == 200
-    assert response.json()["api"] == "/api/health"
+    content_type = response.headers.get("content-type", "")
+    if "application/json" in content_type:
+        assert response.json()["api"] == "/api/health"

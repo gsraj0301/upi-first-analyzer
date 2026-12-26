@@ -19,10 +19,21 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 10 * 1024 * 1024
     max_rows_per_file: int = 5_000
     max_pdf_pages: int = 200
+    max_documents_per_owner: int = 3
+    consent_policy_version: str = "2026-12-26"
+    session_cookie_name: str = "upi_session"
+    rate_limit_login_per_minute: int = 10
+    rate_limit_register_per_minute: int = 10
+    rate_limit_upload_per_minute: int = 10
+    data_region: str = "Singapore"
     match_window_days: int = 2
     refund_window_days: int = 14
     fuzzy_threshold: int = 85
     ruleset_version: str = "1.0"
+
+    @property
+    def cookie_secure(self) -> bool:
+        return self.environment == "production"
 
 
 @lru_cache

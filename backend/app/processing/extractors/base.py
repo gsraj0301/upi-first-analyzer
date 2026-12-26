@@ -97,6 +97,11 @@ def _trim_trailing_empty(rows: list[list[str]]) -> list[list[str]]:
 
 def read_workbook(data: bytes, filename: str) -> RawWorkbook:
     """Read a workbook into RawWorkbook. Enforces size/raw-row caps."""
+    if not data:
+        raise FileProcessingError(
+            PARSE_FAILED, 'upload file is empty'
+        )
+
     if len(data) > MAX_FILE_BYTES:
         raise FileProcessingError(
             "file_too_large",

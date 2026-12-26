@@ -226,3 +226,21 @@ docker build -t upi-analyzer .
 |---|---|
 | 2026-12-26 | Initial creation: conversation log, decisions D1–D20, sample facts, working agreements, open questions |
 | 2026-12-26 | Added §2.6 Phase 1 implementation log, decisions D21–D24, Phase 1 phase-log entry, updated useful commands |
+
+### 2.27 Phase 2 implementation (2026-12-26)
+- Implemented Phase 2 per `PHASE.md`: ORM models + Alembic migration `alembic/versions/0001_phase2_schema.py` for owners/users/sessions/consents/documents/import_rows/transactions/audit_events/user_category_rules with FK cascade, indexes, and consent unique constraint.
+- Auth/session: `POST /api/session/private`, `/api/auth/register|login|logout|me`, argon2id passwords (`argon2-cffi`), HttpOnly/SameSite=Lax (Secure in prod) cookie, double-submit CSRF on mutations, session rotation on register/login, lazy `purge_expired()` at start of every DB route (idempotent), private→account upgrade keeps data.
+- Upload service: `POST /api/documents` multipart with caps (10 MB / 5,000 rows / max 3 docs), magic-byte + extension checks, PDF unsupported with plain error, consent_version enforcement (current policy version, recorded once), HDFC Excel and structured GPay JSON/CSV via Phase 1 pipeline, derived rows/transactions persisted (no raw bytes/file_hmac/account_hmac only), Privacy Receipt generated from DB counts, file-level errors mapped to plain-language 422s.
+- Row APIs: `GET rows` (flagged-first), `PATCH row` (allowed cells only, revalidate + update txn, skip row excludes txn), `confirm` (409 `error_checks_remain` while error checks exist), `DELETE document` (cascade + force placeholder for runs).
+- Privacy: `GET /api/privacy/summary` (live counts, docs/expiry, retention, region, subprocessors, consent/history), `POST /api/privacy/delete-all` (keeps account+consent+audit, returns counts), `DELETE /api/account` (password confirm, hard deletes owner), `GET /api/audit` (owner-scoped, ID-only detail).
+- Security: strict CSP/headers middleware, upload Content-Length precheck, no-PII logging filter, rate limits (login/register/upload), error envelope `{error:{code,message,details}}`, `.env.example`, `.gitignore` for secrets/dist/static.
+- Frontend: React mobile-first SPA (landing, consent+upload with disabled PDF password placeholder, row preview/fix flagged-first with inline save/skip/confirm, Privacy centre with counts/docs/delete-all/account/register/login/audit), ESLint + tsc + vite build clean.
+- Tests: 29 new Phase 2 API tests pass (session/auth/isolation/upload/caps/fix/confirm/delete/privacy/purge/CSRF/headers/logging). Backend gates: ruff clean, mypy clean on app/api/core/services/models/processing, pytest 235 passed.
+- Decisions: naive UTC datetimes stored, serialized with `Z`; app-level HMAC uses `provider:masked` because only last-4 is extracted (full account unavailable in Phase 2); consent committed before processing; status values used are ok/flagged/skipped (SPEC `fixed` noted but unused); deletion uses DB FK cascade with `PRAGMA foreign_keys=ON` for SQLite.
+- Changelog updated below.
+
+## 10. Changelog for this file
+
+| Date | Change |
+|---|---|
+| 2026-12-26 | Phase 2 implemented end-to-end (models/migration, auth, upload, row fix/confirm, privacy, security, frontend, tests, docs); backend gates green; frontend lint/typecheck/build green. |

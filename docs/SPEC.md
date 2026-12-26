@@ -144,7 +144,7 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 - Editing a row updates `cells_json`, re-runs normalize+validate for that row, sets `status=fixed` (or back to `ok` if clean), and updates the linked `transactions` row.
 
 ### 5.3 Document
-`documents(id, owner_id, kind in {bank_statement, upi_report}, provider, period_start, period_end, account_masked, account_hmac, file_hmac, status in {parsed, needs_review, confirmed}, row_count, parser_id, parser_version, ruleset_version, created_at, expires_at)`
+`documents(id, owner_id, kind in {bank_statement, upi_report}, provider, period_start, period_end, account_masked, account_hmac, file_hmac, opening_balance_paise?, closing_balance_paise?, status in {parsed, needs_review, confirmed}, row_count, parser_id, parser_version, ruleset_version, created_at, expires_at)`
 
 - `account_masked`: last 4 digits (or masked token from GPay hint) for display and linked-account matching.
 - `account_hmac`: HMAC-SHA256 of full account number with server secret; only used to match linked hints and dedupe; never displayed.
