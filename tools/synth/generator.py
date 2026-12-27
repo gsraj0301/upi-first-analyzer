@@ -8,12 +8,16 @@ from datetime import date, datetime, timedelta
 from openpyxl import Workbook
 
 
+from tools.synth.pdf_writers import (
+    SYNTH_PDF_PASSWORD,
+    write_gpay_pdf,
+    write_hdfc_pdf,
+)
 from tools.synth.scenarios import (
     OPENING_BALANCE_PAISE,
     SCENARIOS,
     BankRow,
     ScenarioSpec,
-    UpiRow,
     base_dataset,
 )
 from tools.synth.writers import (
@@ -174,6 +178,23 @@ def generate_scenario(scenario_id: str, seed: int, out_dir: str) -> dict:
 
     write_json(os.path.join(target_dir, "upi.json"), upi_json)
     write_csv(os.path.join(target_dir, "upi.csv"), upi_csv)
+
+    write_hdfc_pdf(
+        os.path.join(target_dir, "bank.pdf"),
+        spec.bank_rows,
+        balances,
+        narration_wrap_chars=12 if scenario_id == "wrapped_pdf_narration" else None,
+    )
+    upi_password = (
+        SYNTH_PDF_PASSWORD
+        if spec.expected_error and spec.expected_error.get("stage") == "upi_extract"
+        else None
+    )
+    write_gpay_pdf(
+        os.path.join(target_dir, "upi.pdf"),
+        spec.upi_rows,
+        encryption_password=upi_password,
+    )
 
     answer = answer_key_obj(
         scenario_id=scenario_id,

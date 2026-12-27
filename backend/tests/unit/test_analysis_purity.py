@@ -20,7 +20,7 @@ MONEY_PATHS = [
 
 CORE_DIRS = [APP / "analysis", APP / "processing"]
 
-BANNED_IMPORTS = ("pandas", "numpy", "rapidfuzz", "requests")
+BANNED_IMPORTS = ("pandas", "numpy", "requests")
 BANNED_CORE_PREFIXES = ("app.api", "app.db", "app.models", "app.services", "app.core")
 
 

@@ -2,7 +2,7 @@
 
 **Project:** UPI-First Finance Analyzer (working title)
 **Related:** `ARCHITECTURE.md`, `SPEC.md`, `RULES.md`, `TRUST_PRIVACY.md`, `MEMORY.md`
-**Last updated:** 2026-12-26
+**Last updated:** 2026-12-27
 
 ---
 
@@ -20,10 +20,10 @@
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Spec, docs & scaffold | **Complete** (Docker build deferred — see notes) |
-| 1 | Data foundation (synth generator, HDFC Excel pipeline, validators) | Not started |
-| 2 | Upload → preview → fix + Private Session + privacy features | Not started |
-| 3a | Reconciliation + fees + categories + review UI | Not started |
-| 3b | PDF parsers: HDFC PDF + GPay PDF | Not started |
+| 1 | Data foundation (synth generator, HDFC Excel pipeline, validators) | **Complete** |
+| 2 | Upload → preview → fix + Private Session + privacy features | **Complete** |
+| 3a | Reconciliation + fees + categories + review UI | **Implemented & synthetically verified** (real-sample local acceptance pending) |
+| 3b | PDF parsers: HDFC PDF + GPay PDF | **Complete** (local acceptance OK; real-sample result in MEMORY §2.9) |
 | 4 | Dashboard, export, trust pages, security review, deploy | Not started |
 
 ---
@@ -108,14 +108,14 @@ DB models/migrations, API endpoints beyond health, UI, matching engine, GPay PDF
 **Goal:** a real user can open the app, start a Private Session, upload an HDFC file, fix flagged rows, confirm, and see the Privacy Receipt — with derived data persisted and raw files never stored.
 
 ### Deliverables
-- [ ] Models + Alembic migration for `owners`, `users`, `sessions`, `consents`, `documents`, `import_rows` (and `audit_events`, `user_category_rules` scaffolding).
-- [ ] Session/auth: `POST /api/session/private`, register/login/logout/me, argon2id, cookie + CSRF, lazy purge; private→account upgrade keeps data.
-- [ ] Upload pipeline service: `POST /api/documents` (multipart, caps, magic-byte check, in-memory/tmpfs temp with `finally` delete, provider auto-detect, HDFC Excel), persist derived rows + document, response incl. Privacy Receipt.
-- [ ] Row APIs + preview fix: `GET rows`, `PATCH row` (revalidate + update txn), `confirm` (blocks on error rows), `DELETE document` (with `force` semantics).
-- [ ] Privacy APIs: `GET /api/privacy/summary`, `POST /api/privacy/delete-all`, account delete; audit events for upload/fix/confirm/delete/consent/auth.
-- [ ] Frontend: Landing (trust copy), Consent & Upload screen (password field present but disabled/annotated until Phase 3b), Row preview/fix screen (mobile cards + flagged first), Privacy centre (what-we-store, receipts, delete), basic nav/state; `/api/health` status removed from landing.
-- [ ] Security hardening baseline: headers/CSP middleware, secure cookies, ratelimits (login/upload), no-PII logging filter, `.env` handling.
-- [ ] Tests: API flow tests (upload→fix→confirm), raw-file-not-stored assertion, two-owner isolation, purge tests, CSRF/auth tests, header tests, HTML/CSS lint.
+- [x] Models + Alembic migration for `owners`, `users`, `sessions`, `consents`, `documents`, `import_rows` (and `audit_events`, `user_category_rules` scaffolding).
+- [x] Session/auth: `POST /api/session/private`, register/login/logout/me, argon2id, cookie + CSRF, lazy purge; private→account upgrade keeps data.
+- [x] Upload pipeline service: `POST /api/documents` (multipart, caps, magic-byte check, in-memory/tmpfs temp with `finally` delete, provider auto-detect, HDFC Excel), persist derived rows + document, response incl. Privacy Receipt.
+- [x] Row APIs + preview fix: `GET rows`, `PATCH row` (revalidate + update txn), `confirm` (blocks on error rows), `DELETE document` (with `force` semantics).
+- [x] Privacy APIs: `GET /api/privacy/summary`, `POST /api/privacy/delete-all`, account delete; audit events for upload/fix/confirm/delete/consent/auth.
+- [x] Frontend: Landing (trust copy), Consent & Upload screen (password field present but disabled/annotated until Phase 3b), Row preview/fix screen (mobile cards + flagged first), Privacy centre (what-we-store, receipts, delete), basic nav/state; `/api/health` status removed from landing.
+- [x] Security hardening baseline: headers/CSP middleware, secure cookies, ratelimits (login/upload), no-PII logging filter, `.env` handling.
+- [x] Tests: API flow tests (upload→fix→confirm), raw-file-not-stored assertion, two-owner isolation, purge tests, CSRF/auth tests, header tests, HTML/CSS lint.
 
 ### Exit criteria
 - End-to-end in browser: Private Session → upload sample-shaped synthetic HDFC file → see rows + flags → fix → confirm → Privacy Receipt counts match DB → delete-all removes data.
@@ -125,6 +125,14 @@ DB models/migrations, API endpoints beyond health, UI, matching engine, GPay PDF
 ### Not in Phase 2
 GPay PDF parsing (3b), reconciliation, fees, categories UI, dashboard/export.
 
+### Phase 2 verification (2026-12-27, local machine: Python 3.12.3, Node 18.19.1)
+- Backend: `.venv/bin/ruff check .` clean; `.venv/bin/mypy app/analysis` clean; `.venv/bin/pytest` → **237 passed** (including 31 Phase 2 API tests: session/auth/CSRF, upgrade, upload caps/errors, large-file spool cleanup, row fix/confirm/skip, force delete with referencing runs, two-owner isolation, privacy, purge, headers/logging).
+- Frontend: `npm run lint` now runs ESLint + `html-validate` (`index.html`) + `stylelint` (`src/**/*.css`) → clean; `npm run typecheck` and `npm run build` pass. Lint tooling pinned Node-18-compatible (`stylelint@16.12.0`, `stylelint-config-standard@36.0.1`, `html-validate@9.7.2`).
+- Browser E2E (headless Chromium, mobile viewport 390×844, built SPA served by FastAPI with migrated SQLite DB): Private Session → upload synthetic `broken_balance_row` → see flagged V04 row → inline fix → confirm → Privacy Receipt counts → open document from Privacy centre → delete-all removes documents. Verified `BROWSER_E2E_OK` with no unexpected page/console errors.
+- Bug fixed during verification: upload form `onClick` preventDefault blocked the consent checkbox; changed to `onSubmit`. Privacy-centre Open/Delete now pass the clicked document id instead of relying on stale React state. Disabled/annotated PDF password field added.
+- Raw-file assurance: test uploads a >1 MB CSV with `tempfile.tempdir` redirected to an empty spool directory; asserts the spool directory is empty after the response, no `LargeBinary` columns exist, and only HMACs/derived rows are stored.
+- `force=true` document deletion now removes referencing `reconciliation_runs` rows; Phase 3a child tables (`match_groups`, `evidence`, `fee_findings`) must cascade when runs are deleted.
+
 ---
 
 ## Phase 3a — Reconciliation, fees, categories, review UI (~1.5 weeks)
@@ -132,15 +140,17 @@ GPay PDF parsing (3b), reconciliation, fees, categories UI, dashboard/export.
 **Goal:** two confirmed documents (bank Excel + synthetic GPay-shaped structured fixture until 3b) produce explainable groups, open items, fee findings, and categories with a working review UI.
 
 ### Deliverables
-- [ ] Models: `transactions` fields complete (incl. `category_rule`), `user_category_rules`, `reconciliation_runs`, `match_groups`, `group_members`, `evidence`, `fee_findings`; migrations.
-- [ ] `app/analysis/matching`: P0 partition + passes M1, M2, M4, M5, M4', M3; deterministic ordering/tie-breaks; candidate sets; scores; `ReconciliationResult` incl. evidence + arithmetic.
-- [ ] `app/analysis/open_items.py`: O01–O10 (+O99) classifier with priority.
-- [ ] `app/analysis/fees.py`: F01–F11, anchored tokens, guards, GST 18% + pair ±1 paise, recurrence, statuses, explanation templates.
-- [ ] `app/analysis/categories.py`: taxonomy, seeded keywords, precedence, user rules, overrides, evidence (`category_rule`).
-- [ ] `app/analysis/engine.py` + service; `POST /api/reconciliations`, `GET` run/groups, `POST /api/groups/{id}/decision`; `GET /api/categories`, `PATCH /api/transactions/{id}/category` (optional `save_rule`), category-rule CRUD.
-- [ ] Frontend: Reconciliation setup + results (summary cards; tabs Exact / Suggested / Open by reason / Fees; evidence drawer; Accept/Reject), Categories screen (inline edit + save rule + manage rules), audit of decisions visible.
-- [ ] Golden tests from `tools/synth` answer keys for all scenarios (§10.1 SPEC) + layout variants; rule unit tests; decision/override persistence tests; isolation tests for runs/groups.
+- [x] Models: `transactions` fields complete (incl. `category_rule`), `user_category_rules`, `reconciliation_runs`, `match_groups`, `group_members`, `evidence`, `fee_findings`; migrations (`0002_phase3a_schema.py`, revision `9a3b7c2d4e1f`); cascade run deletion to all child tables (for `force=true` document delete).
+- [x] `app/analysis/matching`: P0 partition + passes M1, M2, M4, M5, M4', M3; deterministic ordering/tie-breaks; candidate sets; scores; `ReconciliationResult` incl. evidence + arithmetic.
+- [x] `app/analysis/open_items.py`: O01–O10 (+O99) classifier with priority.
+- [x] `app/analysis/fees.py`: F01–F11, anchored tokens, guards, GST 18% + pair ±1 paise, recurrence, statuses, explanation templates.
+- [x] `app/analysis/categories.py`: taxonomy, seeded keywords, precedence, user rules, overrides, evidence (`category_rule`).
+- [x] `app/analysis/engine.py` + service; `POST /api/reconciliations`, `GET` run/groups, `POST /api/groups/{id}/decision`, `GET /api/transactions` (added for the Categories screen); `GET /api/categories`, `PATCH /api/transactions/{id}/category` (optional `save_rule`), category-rule CRUD.
+- [x] Frontend: Reconciliation setup + results (summary cards; tabs Exact / Suggested / Open by reason / Fees; evidence drawer; Accept/Reject), Categories screen (inline edit + save rule + manage rules), audit of decisions visible.
+- [x] Golden tests from `tools/synth` answer keys for all scenarios (§10.1 SPEC) + layout variants; rule unit tests; decision/override persistence tests; isolation tests for runs/groups.
 - [ ] **Local acceptance run (developer machine, not CI):** the real unmasked HDFC `.xls` + GPay PDF-parsed fixture (or GPay structured extraction from the sample in dev) confirming `SPEC.md §11.1` counts; with masked copy confirm M5 fallback behaviour. Results recorded in `MEMORY.md`.
+
+**Current verification note:** backend Phase 3a golden/API/unit tests, frontend lint/typecheck/build, fresh-DB Alembic upgrade, and mobile-viewport browser E2E with synthetic scenarios pass. The real-sample local acceptance run above is not yet recorded; Phase 3b PDF parsing remains out of scope for this phase.
 
 ### Exit criteria
 - Golden suite: 100% match on unambiguous scenarios; zero forced matches; ambiguous cases produce O08 only; fees + GST pairs correct; category prec validates sample-known picks.
@@ -158,18 +168,20 @@ GPay PDF parser (3b), dashboard charts, exports, deploy.
 **Goal:** real PDFs from both providers parse reliably behind the same normalized schema; password-protected PDFs supported in memory.
 
 ### Deliverables
-- [ ] GPay PDF adapter: word-coordinate line/block reconstruction (no table extraction), date-anchored blocks, detail parsing (`Paid to`/`Received from`/`Self transfer to`), amount, UPI ref (full when 12 digits), bank/card hints, `| Paid for … with UPI Circle` remarks, repeated header/footer skipping, cross-page block dedupe, page cap; parser_version `gpay_pdf@1`.
-- [ ] HDFC PDF adapter: HDFC statement PDF layout (non-table or table where available), preamble/metadata (period, account masked), column extraction (Date, Narration, Chq/Ref, Value Dt, Withdrawal, Deposit, Closing Balance), wrapped narration assembly, footer stop; parser_version `hdfc_pdf@1`.
-- [ ] PDF password path: `pdf_password` form field, max 2 attempts, clear 422 codes, in-memory decrypt only; no password logging.
-- [ ] Statement PDF extraction interface + fixtures: synthetic PDFs generated from `tools/synth` (committed fixtures, synthetic data only) for all matching scenarios; optional local test with real sample PDFs (not committed).
-- [ ] UI: enable PDF upload for `bank_statement`/`upi_report`, password prompt when required, provider hints.
-- [ ] Tests: fixture parsing for both providers, password tests, malformed/encrypted/corrupt PDF errors, wrapped narration, multi-page blocks; golden scenarios rerun via PDF fixtures.
+- [x] GPay PDF adapter: word-coordinate line/block reconstruction (no table extraction), date-anchored blocks, detail parsing (`Paid to`/`Received from`/`Self transfer to`), amount, UPI ref (full when 12 digits), bank/card hints, `| Paid for … with UPI Circle` remarks, repeated header/footer skipping, cross-page block dedupe, page cap; parser_version `gpay_pdf@1`.
+- [x] HDFC PDF adapter: HDFC statement PDF layout (non-table or table where available), preamble/metadata (period, account masked), column extraction (Date, Narration, Chq/Ref, Value Dt, Withdrawal, Deposit, Closing Balance), wrapped narration assembly, footer stop; parser_version `hdfc_pdf@1`.
+- [x] PDF password path: `pdf_password` form field, max 2 attempts, clear 422 codes, in-memory decrypt only; no password logging.
+- [x] Statement PDF extraction interface + fixtures: synthetic PDFs generated from `tools/synth` (committed fixtures, synthetic data only) for all matching scenarios; optional local test with real sample PDFs (not committed).
+- [x] UI: enable PDF upload for `bank_statement`/`upi_report`, password prompt when required, provider hints.
+- [x] Tests: fixture parsing for both providers, password tests, malformed/encrypted/corrupt PDF errors, wrapped narration, multi-page blocks; golden scenarios rerun via PDF fixtures.
 
 ### Exit criteria
-- Both PDF fixtures pass same golden expectations as Excel/structured equivalents (row counts, refs, hints, parsed fields).
-- Real GPay sample PDF (local only) parses to 125 blocks with expected type/hint counts (116 paid, 8 received, 1 self-transfer; hints 112 HDFC-linked, 8 other-account received, 2 other-account paid, 3 card), matching `SPEC.md §11.1`.
-- Password-protected synthetic PDF flow works; wrong/absent password returns clean errors.
-- Malformed PDFs never 500; they return plain-language 422 or flag rows.
+- [x] Both PDF fixtures pass same golden expectations as Excel/structured equivalents (row counts, refs, hints, parsed fields).
+- [x] Real GPay sample PDF (local only) parses to 125 blocks with expected type/hint counts (116 paid, 8 received, 1 self-transfer; hints 112 HDFC-linked, 8 other-account received, 2 other-account paid, 3 card), matching `SPEC.md §11.1`.
+- [x] Password-protected synthetic PDF flow works; wrong/absent password returns clean errors.
+- [x] Malformed PDFs never 500; they return plain-language 422 or flag rows.
+
+**Status: complete (2026-12-27).** Local acceptance `LOCAL_ACCEPTANCE_OK`: 123 bank rows / 125 GPay rows, 0 errors, M1 = 112 exact, open = 24 (O03 = 13, O05 = 8, O10 = 3), fees = 0, matching SPEC §11.1 counts. See MEMORY §2.9 for the two real-sample parser bugs found and fixed.
 
 ### Not in Phase 3b
 OCR of scanned images, PhonePe/Paytm adapters, PDF layout changes beyond fixtures.

@@ -128,21 +128,28 @@ def _classify_ref(tok: str) -> RefQuality:
 
 def extract_ref(narration: str, ref_cell: str, channel: Channel):
     """Return (ref_id, ref_quality). Masked refs are kept raw, never expanded."""
-    candidates: list[str] = []
     cell = ref_cell.strip()
-    if cell and cell not in ("-", "NA", "N/A"):
-        candidates.append(cell)
-    candidates.extend(tokenize(narration))
-
     best: str | None = None
     best_quality: RefQuality = RefQuality.none
     rank = {"full": 3, "partial": 2, "masked": 1, "none": 0}
+    if cell and cell not in ("-", "NA", "N/A"):
+        q = _classify_ref(cell)
+        if q == RefQuality.full:
+            return cell, RefQuality.full
+        if q != RefQuality.none:
+            best, best_quality = cell, q
+
+    candidates = tokenize(narration)
     for tok in candidates:
+        # A pure 12-digit RRN beats an alphanumeric UTR-shaped token:
+        # UPI narrations embed payee virtual addresses (e.g.
+        # NAME5151OKAXIS) that otherwise classify as full UTRs and
+        # shadow the trailing RRN.
+        if _RRN_RE.match(tok):
+            return tok, RefQuality.full
         q = _classify_ref(tok)
         if q == RefQuality.none:
             continue
-        if q == RefQuality.full:
-            return tok, RefQuality.full
         if rank[q.value] > rank[best_quality.value]:
             best, best_quality = tok, q
     return best, best_quality

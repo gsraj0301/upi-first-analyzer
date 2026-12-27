@@ -160,7 +160,7 @@ Purpose: recognise refunds/reversals and link them to the original purchase grou
 **Score:** 100 if strong signal(s) all agree (party ≥ threshold + VPA/ref suffix agree); otherwise weighted: `0.7 × party_similarity + 0.2 × date_closeness + 0.1 × ref_support` (normalized 0–100, deterministic). Score stored and shown; status remains `suggested`.
 
 **Failure handling:**
-- ≥ 2 equally valid candidates on either side → no group; emit O08 `ambiguous_candidates` for affected txns with candidate list in evidence (user sees and accepts/rejects nothing automatically; manual linking is backlog).
+- ≥ 2 equally valid candidates on either side → no group; emit O08 `ambiguous_candidates` for the bank row and all candidate UPI rows (or vice versa), with candidate IDs in evidence (user sees and accepts/rejects nothing automatically; manual linking is backlog).
 - Candidate exists but not unique due to duplicate rows → O08.
 
 **Outcome:** `likely`, `suggested`, explanation like `"Amount ₹X matches; same direction; date gap 0 day(s); counterparty 'AMRIT MEDICARE PRIVA…' ↔ 'AMRIT MEDICARE PRIVATE LIMITED' similarity 93 ≥ 85; unique candidate."`
@@ -203,8 +203,8 @@ Applied in P7 to every unconsumed eligible transaction, in this priority order:
 | **O03** | `other_linked_account` | UPI row linked to a different account/card than the reconciled bank account (pre-partitioned). Explain the hint (`paid from another linked account`/`received into another linked account`/`credit card`). |
 | **O04** | `bank_charge` | Bank debit classified as fee/charge by F rules → represented as fee finding, not a mismatch. Listed here only as a pointer in stats. |
 | **O05** | `bank_missing_in_app_other_channel` | Bank row with `channel != UPI` and not a fee (NEFT/IMPS/POS/ACH/BILLPAY/CARD/ATM/CASH/interest). Expected not to appear in a UPI app statement. |
-| **O06** | `amount_diff_ref_match` | Remaining bank+UPI pair within window, direction compatible, with equal full refs or matching partial ref pattern, but amounts differ and no fee explanation is exact → open for review; evidence shows both amounts and `difference = ₹D`. |
-| **O07** | `date_out_of_window` | Remaining bank+UPI pair with equal amount, same direction, strong party/ref evidence, but `abs(Δdate) > window_days` (≤ refund window or 7 days?) → open for review with day gap shown. |
+| **O06** | `amount_diff_ref_match` | Remaining bank+UPI pair within `window_days`, direction compatible, with matching full refs or 100% ref support, but amounts differ and no fee explanation is exact, and the match is unique in both directions → open for review; evidence shows both amounts and `difference = ₹D`. |
+| **O07** | `date_out_of_window` | Remaining bank+UPI pair with equal amount, direction compatible, unique in both directions, strong party/VPA/ref evidence, and `window_days < abs(Δdate) <= max(refund_window_days, 7)` → open for review with day gap shown. |
 | **O08** | `ambiguous_candidates` | M5 found ≥ 2 equally plausible candidates, or tie in M3 subset sum; evidence lists candidates. |
 | **O09** | `app_missing_in_bank` | Remaining eligible UPI success txn (payment/refund) not matched to this bank account. Explanation: may have used another bank account, or bank has not posted it. |
 | **O10** | `bank_missing_in_app` | Remaining bank UPI txn (debit/credit) not matched in the app statement. Explanation: may have been made via another UPI app or the app statement is incomplete. |
@@ -239,13 +239,13 @@ Priority: O01/O02/O03 from pre-partition; then O04 for fee rows; then O06/O07/O0
 | **F07** | `pg_settlement_fee` | `PG CHRG`, `PG FEE`, `PSP`, `SETTLEMENT FEE`, `PAYMENT GATEWAY`, `CHARGEBACK`, `MDR` | debit | yes | monthly/per event |
 | **F08** | `cash_branch_service_charge` | `CASH DEP`, `CASH WDL`, `BRANCH CHRG`, `CHQ BOOK`, `CHEQUE BOOK`, `LOCKER`, `ATM CHRG` | debit | yes | per event/annual |
 | **F09** | `gst_on_fee` | `GST`, `CGST`, `SGST`, `IGST`, `GST CHRG` | debit | explicit | pairs with fee |
-| **F10** | `fee_plus_gst_pair` | derived: F01–F08 finding + F09 finding within ±3 days where `abs(gst_paise − gst_18(fee_paise)) <= 1` | debit | — | same cycle |
+| **F10** | `fee_plus_gst_pair` | derived: F01–F08 finding + nearest explicit F09 GST finding within ±3 days; confirmed when `abs(gst_paise − gst_18(fee_paise)) <= 1`, otherwise suspected/paired for review | debit | — | same cycle |
 | **F11** | `suspected_charge` | charge-ish anchored token (`CHRG`, `CHARGE`, `FEE`, `PENAL`, `FINE`, `DEDUCTION`) on debit/channel `CHARGE`/`OTHER` not matched above, OR small recurring fee-like debit with charge token | debit | computed only if explicit GST line | variable |
 
 ### 6.3 Pairing & statuses
 
 - Single fee finding: `status=confirmed` when catalog keyword + guard satisfied and (GST expected = no OR pair found OR statement has no GST line and explanation says GST not found). If `gst_expected=yes` and no GST line exists anywhere nearby, keep `confirmed` for the fee but note `"GST component not present in this statement"`.
-- F10 pair: combined finding referencing both txns; `status=confirmed` when GST is within ±1 paise of 18%; otherwise `status=suspected` with `expected_gst_paise` vs `actual`.
+- F10 pair: links the nearest explicit GST line within ±3 days and references both txns; `status=confirmed` when GST is within ±1 paise of 18%; otherwise `status=suspected` with `expected_gst_paise` vs `actual`.
 - F11 always `suspected` until the user confirms; explanation asks `"This looks like a bank charge but isn't in our catalog — confirm or ignore."`
 - Fee transactions are categorised as `bank_fees` (C-precedence 2), never counted as spend categories. They also do not appear as plain open items (O04).
 
@@ -284,7 +284,7 @@ Priority: O01/O02/O03 from pre-partition; then O04 for fee rows; then O06/O07/O0
 ### 7.2 Seeds (non-exhaustive, lowercase; stored as a versioned data table, not code)
 
 food_dining: swiggy, zomato, restaurant, cafe, coffee, dinner, lunch, breakfast, bakery, dominos, kfc, mcdonald, pizza, eatery, dhaba, sweets, juice, tea stall, food court
-groceries: bigbasket, blinkit, zepto, dmart, grocery, groceries, kirana, supermarket, instamart, jiomart, spencer, more retail, vegetables, milk, dairy, provision
+groceries: bigbasket, bigbazaar, grocer, blinkit, zepto, dmart, grocery, groceries, kirana, supermarket, instamart, jiomart, spencer, more retail, vegetables, milk, dairy, provision
 transport_fuel: uber, ola, rapido, metro, fuel, petrol, diesel, hp petrol, indianoil, bharat petroleum, bpcl, iocl, shell, fastag, toll, parking, cab, auto rickshaw
 bills_utilities: electricity, bescom, mseb, tneb, tata power, adani electricity, gas, lpg, broadband, airtel, jio, vodafone, vi recharge, bsnl, dth, water bill, municipal, postpaid, recharge
 rent_housing: rent, landlord, housing society, society maintenance, maintenance, no broker
@@ -306,15 +306,15 @@ Keyword matching: normalize text (uppercase → lowercase, punctuation → space
 
 1. **User override** (`category_source=user`) — always kept; never recategorised by rules/runs.
 2. **Fees** — `is_fee`, fee finding, or channel `CHARGE` → `bank_fees`.
-3. **Refunds** — `txn_type=refund` → `refunds`.
-4. **Income keywords** — credit rows with salary/payroll/etc. → `income_salary` (only if keyword matches, otherwise fall through).
-5. **Channel defaults** — ATM/CASH → `cash_atm`; `CHARGE` → `bank_fees` (already step 2).
-6. **User rules** (`user_category_rules`) sorted by `priority ASC`, then pattern length DESC, then created_at — matched against `field` (`counterparty|narration|vpa`) with the same keyword semantics; rule ID `U-<id>`.
-7. **System keyword rules** (§7.2) on counterparty → remarks → narration.
-8. **UPI P2P default** — channel `UPI`, txn_type in `{payment, self_transfer}` and no business indicator token in counterparty (indicator list: `LIMITED, LTD, PVT, PRIVATE, LLP, INC, TECHNOLOGIES, TECH, SERVICES, SOLUTIONS, ENTERPRISES, TRADERS, TRADING, STORE, MART, SHOP, HOTEL, RESTAURANT, PHARMA, LABS, HOSPITAL, CLINIC, PAYMENTS, PAY, TELECOM, BROADBAND, INSTITUTE, ACADEMY, SCHOOL, COLLEGE, SOCIETY, BANK`) → `transfers_people`.
-9. **Fallback** → `other`.
+3. **Refunds** — `txn_type=refund` (`REFUND-TYPE`) or a refund token (`refund`, `reversal`, `cashback`, `moneyback`; evidence `REFUND-TOKEN`) in counterparty/remarks/narration → `refunds`.
+4. **Income keywords** — credit rows with salary/payroll/etc. → `income_salary` with descriptive evidence `C-xxxx (income_salary: keyword)` (only if keyword matches, otherwise fall through).
+5. **Channel defaults** — ATM/CASH → `cash_atm` (`CHANNEL-CASH`); `CHARGE` → `bank_fees` (already step 2, `FEE-PRECEDENCE`).
+6. **User rules** (`user_category_rules`) — checked per field in order counterparty → narration → vpa; within each field, sorted by `priority ASC`, then pattern length DESC, then created_at, using the same keyword semantics; rule ID `U-<id>`.
+7. **System keyword rules** (§7.2) on counterparty → remarks → narration; evidence is descriptive, e.g. `C-0007 (shopping: flipkart)`.
+8. **UPI P2P default** — channel `UPI`, txn_type in `{payment, self_transfer}` and no business-indicator token/prefix in counterparty (indicators: `LIMITED, LTD, PVT, PRIVATE, LLP, INC, TECHNOLOGIES, TECH, SERVICES, SOLUTIONS, ENTERPRISES, TRADERS, TRADING, STORE, MART, SHOP, HOTEL, RESTAURANT, PHARMA, LABS, HOSPITAL, CLINIC, PAYMENTS, PAY, TELECOM, BROADBAND, INSTITUTE, ACADEMY, SCHOOL, COLLEGE, SOCIETY, BANK, MERCHANT`; a token of length ≥4 that is a prefix of an indicator also counts) → `transfers_people` (`UPI-P2P-DEFAULT`).
+9. **Fallback** → `other` (`FALLBACK-OTHER`).
 
-System keyword list changes require a ruleset version bump. User rules are data and may be added anytime. AI is never used for categories.
+System keyword list changes require a ruleset version bump. The Phase 3a initial ruleset `1.0` contains the seeds and indicators listed above. User rules are data and may be added anytime. AI is never used for categories.
 
 ---
 

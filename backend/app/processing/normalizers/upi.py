@@ -25,6 +25,7 @@ _RRN_RE = re.compile(r"^\d{12}$")
 _MASKED_RE = re.compile(r"\*")
 _PARTIAL_RE = re.compile(r"…|\.\.\.")
 _AMOUNT_IN_DETAIL = re.compile(r"₹?\s*(\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)")
+_RUPEE_AMOUNT = re.compile(r"₹\s*([\d,]+(?:\.\d{1,2})?)")
 
 _DIRECTION_PHRASES = ("paid to", "self transfer to", "received from")
 
@@ -110,8 +111,9 @@ def _counterparty_from_detail(detail: str) -> str | None:
     for phrase in _DIRECTION_PHRASES:
         if low.startswith(phrase):
             rest = detail[len(phrase):].strip()
-            # cut at amount or VPA
-            m = _AMOUNT_IN_DETAIL.search(rest)
+            # cut at the ₹ amount (first number may be part of the name,
+            # e.g. "SALON 99 SEVEN WELLS ₹100"); fall back for bare numbers
+            m = _RUPEE_AMOUNT.search(rest) or _AMOUNT_IN_DETAIL.search(rest)
             end = m.start() if m else len(rest)
             name = rest[:end].strip()
             name = _VPA_RE.sub("", name).strip(" -|,:;")
@@ -151,8 +153,9 @@ def parse_upi_row(cells: dict[str, str], row_index: int, sanity_year: int = 2026
             "could not determine direction from UPI detail", ("detail",),
         ))
 
-    # N02 amount
-    m = _AMOUNT_IN_DETAIL.search(detail)
+    # N02 amount — prefer the ₹-marked amount; digits inside the payee
+    # name ("SALON 99 ...") or an account number must not win.
+    m = _RUPEE_AMOUNT.search(detail) or _AMOUNT_IN_DETAIL.search(detail)
     amount_paise = None
     if m:
         parsed = parse_amount(m.group(1))

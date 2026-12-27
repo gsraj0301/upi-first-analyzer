@@ -227,3 +227,154 @@ class UserCategoryRule(Base):
     category_id: Mapped[str] = mapped_column(String(64), nullable=False)
     priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
+class ReconciliationRun(Base):
+    __tablename__ = "reconciliation_runs"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("owners.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    bank_document_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("documents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    upi_document_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("documents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=2)
+    refund_window_days: Mapped[int] = mapped_column(Integer, nullable=False, default=14)
+    ruleset_version: Mapped[str] = mapped_column(String(32), nullable=False)
+    stats_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
+class MatchGroup(Base):
+    __tablename__ = "match_groups"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("owners.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    run_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("reconciliation_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    type: Mapped[str] = mapped_column(String(32), nullable=False, index=True)
+    rule_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    rule_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, index=True)
+    reason_code: Mapped[str | None] = mapped_column(String(16), nullable=True, index=True)
+    score: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    calc_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class GroupMember(Base):
+    __tablename__ = "group_members"
+    __table_args__ = (
+        UniqueConstraint("group_id", "transaction_id", name="uq_group_member"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("owners.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    group_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("match_groups.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    transaction_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("transactions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    side: Mapped[str] = mapped_column(String(16), nullable=False)
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="primary")
+
+
+class Evidence(Base):
+    __tablename__ = "evidence"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("owners.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    group_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("match_groups.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    transaction_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("transactions.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    side: Mapped[str] = mapped_column(String(16), nullable=False)
+    quote: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    rule_explanation: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    calculation_json: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
+
+
+class FeeFinding(Base):
+    __tablename__ = "fee_findings"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("owners.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    run_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("reconciliation_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    transaction_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("transactions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    fee_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    rule_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    detected_amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    expected_gst_paise: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    linked_transaction_id: Mapped[str | None] = mapped_column(
+        String(36),
+        ForeignKey("transactions.id", ondelete="CASCADE"),
+        nullable=True,
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)

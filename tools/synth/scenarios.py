@@ -201,7 +201,7 @@ def fee_adjusted_match() -> ScenarioSpec:
         BankRow(
             row=2,
             date=date(2026, 11, 6),
-            withdrawal=money(58410),
+            withdrawal=money(53100),
             deposit=None,
             narration="UPI-MERCHANT PAYMENTS-merchant@okaxis-HDFC-412345678905-SETTLEMENT",
             ref=_next_ref(5),
@@ -253,7 +253,7 @@ def fee_adjusted_match() -> ScenarioSpec:
             2,
             2,
             59000,
-            bank_amount_paise=58410,
+            bank_amount_paise=53100,
         ),
     ]
     fees = [

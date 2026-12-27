@@ -176,11 +176,11 @@ Detailed column reference lives in `SPEC.md §5`. Core tables:
 | `import_rows` | Lineage + preview/fix state | `document_id`, `row_index`, `cells_json`, `status`, `checks_json` |
 | `transactions` | Canonical normalized rows | `document_id`, `import_row_id`, `txn_date`, `direction`, `amount_paise`, `balance_after_paise`, `narration_raw`, `channel`, `ref_id`, `ref_quality`, `vpa`, `counterparty`, `remarks`, `linked_account_hint`, `app_status`, `txn_type`, `category_id`, `category_source`, `category_rule`, `is_fee`, `fee_type` |
 | `user_category_rules` | User keyword → category rules | `owner_id`, `field`, `pattern`, `category_id`, `priority` |
-| `reconciliation_runs` | One analysis execution | `owner_id`, `bank_document_id`, `upi_document_id`, `window_days`, `ruleset_version`, `stats_json` |
-| `match_groups` | Result units (not pairs) | `run_id`, `type`, `rule_id`, `rule_version`, `status`, `reason_code`, `score`, `explanation`, `calc_json` |
+| `reconciliation_runs` | One analysis execution | `owner_id`, `bank_document_id`, `upi_document_id`, `window_days`, `refund_window_days`, `ruleset_version`, `stats_json` |
+| `match_groups` | Result units (not pairs) | `run_id`, `type`, `rule_id`, `rule_version`, `status`, `reason_code`, `score`, `explanation`, `calc_json`, `sort_order` |
 | `group_members` | Txn ↔ group | `group_id`, `transaction_id`, `side`, `role` |
 | `evidence` | Quotes + rule explanations | `group_id`, `transaction_id`, `side`, `quote`, `rule_explanation`, `calculation_json` |
-| `fee_findings` | Detected charges | `run_id`, `transaction_id`, `fee_type`, `detected_amount_paise`, `expected_gst_paise`, `linked_transaction_id`, `status`, `explanation` |
+| `fee_findings` | Detected charges | `run_id`, `transaction_id`, `fee_type`, `rule_id`, `detected_amount_paise`, `expected_gst_paise`, `linked_transaction_id`, `status`, `explanation`, `sort_order` |
 | `audit_events` | User-visible action log | `owner_id`, `action`, `entity_type`, `entity_id`, `detail_json`, `created_at` |
 
 No table stores raw uploaded files, full account numbers, emails inside narrations, or CSV/PDF bytes. `account_hmac` is a keyed hash (server secret) used only for account-matching hints; only last-4 (`account_masked`) is displayable.
@@ -203,9 +203,10 @@ All routes under `/api`, JSON unless noted. Mutating requests require the CSRF h
 | `POST /api/documents/{id}/confirm` | freeze document for analysis | 2 |
 | `DELETE /api/documents/{id}` | delete document + derived rows | 2 |
 | `POST /api/reconciliations` | run reconciliation on two confirmed docs | 3 |
-| `GET /api/reconciliations` / `{id}` | history / run summary + groups + fees | 3 |
+| `GET /api/reconciliations` / `{id}` / `{id}/groups` | history / run summary + fees / groups + evidence | 3 |
 | `POST /api/groups/{id}/decision` | accept/reject a suggested group | 3 |
-| `GET /api/categories` | system taxonomy + user rules | 3 |
+| `GET /api/categories` | system taxonomy + user rules + category summary | 3 |
+| `GET /api/transactions` | owner-scoped transaction list for category review | 3 |
 | `PATCH /api/transactions/{id}/category` | user category override (+ optional save rule) | 3 |
 | `POST/GET/DELETE /api/category-rules` | manage user keyword rules | 3 |
 | `GET /api/reconciliations/{id}/export?format=xlsx\|pdf` | report export | 4 |

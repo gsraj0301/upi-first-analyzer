@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
+import CategoriesView from './components/CategoriesView'
+import ReconcileView from './components/ReconcileView'
 import {
   ApiError,
   getAudit,
@@ -26,11 +28,11 @@ import {
   type AuditEvent,
 } from './lib/api'
 
-type View = 'landing' | 'upload' | 'preview' | 'privacy'
+type View = 'landing' | 'upload' | 'preview' | 'reconcile' | 'categories' | 'privacy'
 
 const ALLOWED_UPLOAD_EXT: Record<string, string> = {
-  bank_statement: '.xls .xlsx .csv',
-  upi_report: '.json .csv',
+  bank_statement: '.xls .xlsx .csv .pdf',
+  upi_report: '.json .csv .pdf',
 }
 
 function expiresLabel(value: string | null) {
@@ -76,11 +78,13 @@ export default function App() {
   const [uploadProvider, setUploadProvider] = useState('auto')
   const [consentAccepted, setConsentAccepted] = useState(false)
   const [consentVersion, setConsentVersion] = useState('2026-12-26')
+  const [pdfPassword, setPdfPassword] = useState('')
   const [editingRowId, setEditingRowId] = useState<string | null>(null)
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [confirmDeleteRowId, setConfirmDeleteRowId] = useState<string | null>(null)
 
   const csrf = session?.csrf_token || ''
+  const isPdfFile = !!uploadFile && uploadFile.name.toLowerCase().endsWith('.pdf')
 
   useEffect(() => {
     let active = true
@@ -125,32 +129,47 @@ export default function App() {
     setLoading(true)
     setApiError(null)
     try {
-      const response = await uploadDocument(uploadFile, uploadKind, uploadProvider, consentVersion, csrf)
+      const response = await uploadDocument(
+        uploadFile,
+        uploadKind,
+        uploadProvider,
+        consentVersion,
+        csrf,
+        pdfPassword || undefined
+      )
       setDocumentId(response.document.id)
       setDocumentSummary(response.document)
       setRows(response.rows)
       setIssues(response.issues_summary)
       setReceipt(response.privacy_receipt)
+      setPdfPassword('')
       setView('preview')
     } catch (error) {
       setApiError(error instanceof ApiError ? error.message : 'Upload failed. Try again.')
+      if (error instanceof ApiError && error.code.startsWith('pdf_password')) {
+        requestAnimationFrame(() => document.getElementById('pdf-password')?.focus())
+      }
     } finally {
       setLoading(false)
     }
-  }, [uploadFile, uploadKind, uploadProvider, consentVersion, csrf])
+  }, [uploadFile, uploadKind, uploadProvider, consentVersion, csrf, pdfPassword])
 
-  const refreshDocument = useCallback(async () => {
-    if (!documentId || !session) return
-    try {
-      const document = await getDocument(documentId, session.csrf_token)
-      const rowList = await listRows(documentId, null, session.csrf_token)
-      setDocumentSummary(document.document)
-      setRows(rowList.rows)
-      setIssues(document.issues_summary)
-    } catch (error) {
-      setApiError(error instanceof ApiError ? error.message : 'Could not reload document.')
-    }
-  }, [documentId, session])
+  const refreshDocument = useCallback(
+    async (targetId?: string) => {
+      const id = targetId || documentId
+      if (!id || !session) return
+      try {
+        const document = await getDocument(id, session.csrf_token)
+        const rowList = await listRows(id, null, session.csrf_token)
+        setDocumentSummary(document.document)
+        setRows(rowList.rows)
+        setIssues(document.issues_summary)
+      } catch (error) {
+        setApiError(error instanceof ApiError ? error.message : 'Could not reload document.')
+      }
+    },
+    [documentId, session]
+  )
 
   const handleSaveRow = useCallback(
     async (rowId: string) => {
@@ -210,24 +229,28 @@ export default function App() {
     }
   }, [documentId, session, issues.errors])
 
-  const handleDeleteDocument = useCallback(async () => {
-    if (!documentId || !session) return
-    if (!window.confirm('Delete this document and its derived rows?')) return
-    setLoading(true)
-    try {
-      await deleteDocument(documentId, session.csrf_token)
-      setDocumentId(null)
-      setDocumentSummary(null)
-      setRows([])
-      setIssues({ errors: 0, warnings: 0, flagged_rows: 0, total_rows: 0, balance_chain: 'not_applicable' })
-      setReceipt(null)
-      setView('upload')
-    } catch (error) {
-      setApiError(error instanceof ApiError ? error.message : 'Could not delete document.')
-    } finally {
-      setLoading(false)
-    }
-  }, [documentId, session])
+  const handleDeleteDocument = useCallback(
+    async (targetId?: string) => {
+      const id = targetId || documentId
+      if (!id || !session) return
+      if (!window.confirm('Delete this document and its derived rows?')) return
+      setLoading(true)
+      try {
+        await deleteDocument(id, session.csrf_token)
+        setDocumentId(null)
+        setDocumentSummary(null)
+        setRows([])
+        setIssues({ errors: 0, warnings: 0, flagged_rows: 0, total_rows: 0, balance_chain: 'not_applicable' })
+        setReceipt(null)
+        setView('upload')
+      } catch (error) {
+        setApiError(error instanceof ApiError ? error.message : 'Could not delete document.')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [documentId, session]
+  )
 
   const loadPrivacy = useCallback(async () => {
     if (!session) return
@@ -364,7 +387,7 @@ export default function App() {
         <div className="mx-auto flex max-w-3xl flex-col gap-10 px-4 py-10 sm:px-6 sm:py-16">
           <header className="flex flex-col gap-4">
             <span className="w-fit rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold text-emerald-800">
-              UPI-First Finance Analyzer · Phase 2
+              UPI-First Finance Analyzer · Phase 3a
             </span>
             <h1 className="text-3xl font-bold tracking-tight sm:text-5xl">
               Reconcile your bank statement with your UPI app.
@@ -408,15 +431,27 @@ export default function App() {
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
-                {!documentId && (
-                  <button
-                    type="button"
-                    onClick={() => setView('upload')}
-                    className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-                  >
-                    Upload statement
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setView('upload')}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Upload statement
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('reconcile')}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Reconcile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setView('categories')}
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Categories
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -442,13 +477,13 @@ export default function App() {
             <div className="mx-auto max-w-3xl px-4 py-8">
               <h2 className="text-xl font-bold mb-2">Upload a statement</h2>
               <p className="text-sm text-slate-600 mb-6">
-                Upload an HDFC bank statement (Excel/CSV) or a Google Pay structured report
-                (CSV/JSON). Raw files are processed in memory and never stored.
+                Upload an HDFC bank statement (Excel/CSV/PDF) or a Google Pay report
+                (CSV/JSON/PDF). Raw files are processed in memory and never stored.
               </p>
               {apiError && (
                 <div className="rounded-lg bg-rose-50 p-3 mb-4 text-sm text-rose-800">{apiError}</div>
               )}
-              <form onClick={(e) => e.preventDefault()} className="space-y-4">
+              <form onSubmit={(e) => e.preventDefault()} className="space-y-4">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     Statement type
@@ -479,7 +514,7 @@ export default function App() {
                     )}
                   </select>
                   <p className="mt-1 text-xs text-slate-500">
-                    PDF statements and PDF passwords are supported in Phase 3b.
+                    Auto-detect works for every supported format.
                   </p>
                 </div>
                 <div>
@@ -492,11 +527,45 @@ export default function App() {
                     onChange={(e) => {
                       const file = e.target.files?.[0] || null
                       setUploadFile(file)
+                      setPdfPassword('')
                     }}
                     className="block w-full text-sm text-slate-600 file:mr-4 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-slate-700"
                   />
                   <p className="mt-1 text-xs text-slate-500">
                     Up to 10 MB and 5,000 rows. The file is not stored after processing.
+                  </p>
+                </div>
+                <div>
+                  <label
+                    htmlFor="pdf-password"
+                    className={`block text-sm font-medium mb-1 ${
+                      isPdfFile ? 'text-slate-700' : 'text-slate-400'
+                    }`}
+                  >
+                    PDF password
+                  </label>
+                  <input
+                    id="pdf-password"
+                    type="password"
+                    disabled={!isPdfFile}
+                    value={pdfPassword}
+                    onChange={(e) => setPdfPassword(e.target.value)}
+                    placeholder={
+                      isPdfFile
+                        ? 'Leave blank unless the PDF is locked'
+                        : 'Not needed for Excel/CSV/JSON files'
+                    }
+                    autoComplete="off"
+                    className={`block w-full rounded-lg border px-3 py-2 text-sm ${
+                      isPdfFile
+                        ? 'border-slate-300 bg-white text-slate-900'
+                        : 'border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed'
+                    }`}
+                  />
+                  <p className="mt-1 text-slate-500 text-xs">
+                    {isPdfFile
+                      ? 'Used only to unlock password-protected PDFs in memory; never stored. Two wrong tries trigger a short wait.'
+                      : 'Choose a PDF file to enable this field.'}
                   </p>
                 </div>
                 <div className="flex items-start gap-3">
@@ -716,7 +785,7 @@ export default function App() {
                 <button
                   type="button"
                   disabled={loading || !documentId}
-                  onClick={handleDeleteDocument}
+                  onClick={() => handleDeleteDocument()}
                   className="rounded-lg border border-rose-200 px-3 py-1.5 text-sm font-semibold text-rose-700 hover:bg-rose-50"
                 >
                   Delete document
@@ -758,6 +827,10 @@ export default function App() {
               )}
             </div>
           )}
+
+          {view === 'reconcile' && <ReconcileView csrf={csrf} />}
+
+          {view === 'categories' && <CategoriesView csrf={csrf} />}
 
           {view === 'privacy' && (
             <div className="mx-auto max-w-3xl px-4 py-8">
@@ -827,7 +900,7 @@ export default function App() {
                             onClick={() => {
                               setDocumentId(doc.id)
                               setView('preview')
-                              refreshDocument()
+                              refreshDocument(doc.id)
                             }}
                             className="text-xs text-emerald-600 hover:underline"
                           >
@@ -837,7 +910,7 @@ export default function App() {
                             type="button"
                             onClick={() => {
                               setDocumentId(doc.id)
-                              handleDeleteDocument()
+                              handleDeleteDocument(doc.id)
                             }}
                             className="text-xs text-rose-600 hover:underline"
                           >

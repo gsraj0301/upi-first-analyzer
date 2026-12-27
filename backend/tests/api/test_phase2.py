@@ -6,8 +6,12 @@ import csv
 import io
 import logging
 import re
+import tempfile
 from datetime import UTC, datetime, timedelta  # noqa: UP017
 from pathlib import Path
+
+from fastapi.testclient import TestClient
+from sqlalchemy import LargeBinary, text
 
 from app.core.logging import PIIRedactionFilter
 from app.models.entities import Consent, Document, ImportRow, Owner, Transaction
@@ -217,7 +221,7 @@ class TestUpload:
             headers=headers,
         )
         assert response.status_code == 422
-        assert response.json()["error"]["code"] == "unsupported_file_type"
+        assert response.json()["error"]["code"] == "parse_failed"
         response = client.post(
             "/api/documents",
             files={"file": ("empty.xlsx", b"", "application/octet-stream")},
@@ -314,14 +318,56 @@ class TestUpload:
         assert body["document"]["kind"] == "upi_report"
         assert body["issues_summary"]["balance_chain"] == "not_applicable"
 
-    def test_raw_file_not_persisted(self, client, db_sessionmaker):
+    def test_raw_file_not_persisted(
+        self, client, db_sessionmaker, tmp_path, monkeypatch
+    ):
+        spool_dir = tmp_path / "spool"
+        spool_dir.mkdir()
+        monkeypatch.setattr(tempfile, "tempdir", str(spool_dir))
         _, headers = start_private_session(client)
-        upload_file(client, headers, STANDARD / "bank.xlsx")
+        header = (
+            "Date,Narration,Chq./Ref.No.,Value Dt,"
+            "Withdrawal Amt.,Deposit Amt.,Closing Balance"
+        )
+        filler = "UPI-SYNTHETIC-COUNTERPARTY-" + ("X" * 900)
+        lines = [
+            "Statement From 01/11/2026 To 30/11/2026",
+            "Account No: XXXXXX7679",
+            "Opening Balance: 1000.00",
+            "",
+            header,
+        ]
+        balance = 100000
+        for index in range(1200):
+            balance += 100
+            lines.append(
+                f"05/11/2026,{filler}-{index},,05/11/2026,,1.00,"
+                f"{balance / 100:.2f}"
+            )
+        payload = "\n".join(lines).encode()
+        assert len(payload) > 1024 * 1024
+        response = client.post(
+            "/api/documents",
+            files={"file": ("large.csv", payload, "text/csv")},
+            data={
+                "kind": "bank_statement",
+                "provider": "auto",
+                "consent_version": "2026-12-26",
+            },
+            headers=headers,
+        )
+        assert response.status_code == 201, response.text
+        assert list(spool_dir.iterdir()) == []
         with db_sessionmaker() as db:
             docs = db.query(Document).all()
             assert len(docs) == 1
             assert docs[0].file_hmac is not None
             assert docs[0].account_hmac is not None
+            assert docs[0].row_count == 1200
+            for table in Document.metadata.tables.values():
+                assert not any(
+                    isinstance(column.type, LargeBinary) for column in table.columns
+                )
 
 
 class TestRowEdit:
@@ -433,6 +479,39 @@ class TestRowEdit:
         audit_events = client.get("/api/audit").json()["events"]
         assert any(event["action"] == "document.deleted" for event in audit_events)
 
+    def test_delete_document_force_removes_referencing_runs(
+        self, client, db_sessionmaker
+    ):
+        _, headers = start_private_session(client)
+        response = upload_file(client, headers, STANDARD / "bank.xlsx")
+        document_id = response.json()["document"]["id"]
+        with db_sessionmaker() as db:
+            doc = db.query(Document).filter(Document.id == document_id).one()
+            db.execute(
+                text(
+                    "INSERT INTO reconciliation_runs "
+                    "(id, owner_id, bank_document_id, upi_document_id, window_days, "
+                    "refund_window_days, ruleset_version, stats_json, created_at) "
+                    "VALUES ('run-1', :owner_id, :doc_id, :doc_id, 2, 14, '1.0', '{}', "
+                    "CURRENT_TIMESTAMP)"
+                ),
+                {"owner_id": doc.owner_id, "doc_id": document_id},
+            )
+            db.commit()
+        blocked = client.delete(f"/api/documents/{document_id}", headers=headers)
+        assert blocked.status_code == 409
+        assert blocked.json()["error"]["code"] == "document_in_use"
+        forced = client.delete(
+            f"/api/documents/{document_id}?force=true", headers=headers
+        )
+        assert forced.status_code == 204
+        with db_sessionmaker() as db:
+            remaining = db.execute(
+                text("SELECT COUNT(*) FROM reconciliation_runs")
+            ).scalar()
+            assert remaining == 0
+            assert db.query(Document).count() == 0
+
 
 class TestPrivacy:
     def test_privacy_summary_counts(self, client, db_sessionmaker):
@@ -509,6 +588,52 @@ class TestPrivacy:
             assert "narration" not in detail
         limited = client.get("/api/audit?limit=1").json()["events"]
         assert len(limited) == 1
+
+
+class TestIsolation:
+    def test_two_owners_are_isolated_across_document_and_privacy_apis(
+        self, client, app
+    ):
+        _, headers_a = start_private_session(client)
+        upload = upload_file(client, headers_a, STANDARD / "bank.xlsx")
+        assert upload.status_code == 201, upload.text
+        document_id = upload.json()["document"]["id"]
+        row_id = upload.json()["rows"][0]["id"]
+
+        with TestClient(app, raise_server_exceptions=False) as other:
+            _, headers_b = start_private_session(other)
+            assert other.get(f"/api/documents/{document_id}").status_code == 404
+            assert other.get(f"/api/documents/{document_id}/rows").status_code == 404
+            assert other.patch(
+                f"/api/documents/{document_id}/rows/{row_id}",
+                json={"cells": {"narration": "cross-owner"}},
+                headers=headers_b,
+            ).status_code == 404
+            assert other.post(
+                f"/api/documents/{document_id}/confirm", headers=headers_b
+            ).status_code == 404
+            assert other.delete(
+                f"/api/documents/{document_id}", headers=headers_b
+            ).status_code == 404
+            summary_b = other.get("/api/privacy/summary").json()
+            assert summary_b["counts"]["documents"] == 0
+            assert summary_b["counts"]["import_rows"] == 0
+            assert summary_b["counts"]["transactions"] == 0
+            assert other.get("/api/audit").json()["events"] == []
+            deleted_b = other.post(
+                "/api/privacy/delete-all", headers=headers_b
+            ).json()["deleted"]
+            assert deleted_b["documents"] == 0
+            assert deleted_b["import_rows"] == 0
+            assert deleted_b["transactions"] == 0
+
+        assert client.get(f"/api/documents/{document_id}").status_code == 200
+        assert client.post(
+            f"/api/documents/{document_id}/confirm", headers=headers_a
+        ).status_code == 200
+        summary_a = client.get("/api/privacy/summary").json()
+        assert summary_a["counts"]["documents"] == 1
+        assert summary_a["counts"]["transactions"] == 1
 
 
 class TestPurge:

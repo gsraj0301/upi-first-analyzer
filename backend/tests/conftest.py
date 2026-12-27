@@ -42,8 +42,8 @@ def db_sessionmaker(db_engine):
 
 
 @pytest.fixture
-def client(db_engine, db_sessionmaker):
-    app = create_app()
+def app(db_engine, db_sessionmaker):
+    application = create_app()
 
     def override_get_db():
         db = db_sessionmaker()
@@ -52,7 +52,12 @@ def client(db_engine, db_sessionmaker):
         finally:
             db.close()
 
-    app.dependency_overrides[get_db] = override_get_db
+    application.dependency_overrides[get_db] = override_get_db
+    return application
+
+
+@pytest.fixture
+def client(app):
     with TestClient(app, raise_server_exceptions=False) as c:
         yield c
 
@@ -64,10 +69,22 @@ def start_private_session(client):
     return body, {"X-CSRF-Token": body["csrf_token"]}
 
 
-def upload_file(client, csrf_headers, path, *, kind="bank_statement", provider="auto", consent_version="2026-12-26", filename=None):  # noqa: E501
+def upload_file(  # noqa: E501
+    client,
+    csrf_headers,
+    path,
+    *,
+    kind="bank_statement",
+    provider="auto",
+    consent_version="2026-12-26",
+    filename=None,
+    pdf_password=None,
+):
     headers = dict(csrf_headers)
     filename = filename or Path(path).name
     with open(path, "rb") as handle:
         files = {"file": (filename, handle, "application/octet-stream")}
         data = {"kind": kind, "provider": provider, "consent_version": consent_version}
+        if pdf_password is not None:
+            data["pdf_password"] = pdf_password
         return client.post("/api/documents", files=files, data=data, headers=headers)

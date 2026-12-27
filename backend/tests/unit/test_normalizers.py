@@ -133,6 +133,21 @@ def test_bank_row_masked_ref_warn():
     assert any(c.rule_id == "N06" and c.code == "ref_masked" for c in row.checks)
 
 
+def test_bank_row_ref_prefers_rrn_over_vpa_like_token():
+    # Payee virtual addresses like SMRITILAMA5151OKAXIS match the UTR
+    # shape; the trailing 12-digit RRN is the real transaction ref.
+    cells = _bank_cells(
+        ref="",
+        narration=(
+            "UPI-SMRITILAMA5151OKAXIS-***********15-1@OKAXIS-"
+            "AIRP0000001-632790488395-DUN"
+        ),
+    )
+    row = parse_bank_row(cells, 0)
+    assert row.txn.ref_id == "632790488395"
+    assert row.txn.ref_quality == RefQuality.full
+
+
 def test_bank_row_fee_candidate():
     cells = _bank_cells(
         narration="SMS ALERT CHRG",
@@ -211,6 +226,30 @@ def test_upi_row_direction_amount(detail, direction, amount):
     )
     assert row.txn.direction == direction
     assert row.txn.amount_paise == amount
+
+
+@pytest.mark.parametrize(
+    "detail, amount, counterparty",
+    [
+        ("Paid to SALON 99 SEVEN WELLS ₹100", 10000, "SALON 99 SEVEN WELLS"),
+        ("Self transfer to Bank of India 0785 ₹2,500", 250000, "Bank of India 0785"),
+        ("Paid to SHOP 2 GO ₹1,250.50", 125050, "SHOP 2 GO"),
+    ],
+)
+def test_upi_row_amount_ignores_digits_in_name(detail, amount, counterparty):
+    row = parse_upi_row(
+        {
+            "date": "09/11/2026",
+            "time": "10:05",
+            "detail": detail,
+            "upi_ref": "UPI reference number: 631336936647",
+            "bank_hint": "Paid by HDFC Bank 7679",
+            "remark": "",
+        },
+        0,
+    )
+    assert row.txn.amount_paise == amount
+    assert row.txn.counterparty == counterparty
 
 
 def test_upi_row_status_and_type():

@@ -15,7 +15,9 @@ from app.models.entities import (
     AuditEvent,
     Consent,
     Document,
+    FeeFinding,
     ImportRow,
+    ReconciliationRun,
     Transaction,
     UserCategoryRule,
 )
@@ -65,6 +67,18 @@ def privacy_summary(
     count_audit = (
         db.query(func.count(AuditEvent.id)).filter(AuditEvent.owner_id == owner.id).scalar() or 0
     )
+    count_runs = (
+        db.query(func.count(ReconciliationRun.id))
+        .filter(ReconciliationRun.owner_id == owner.id)
+        .scalar()
+        or 0
+    )
+    count_fees = (
+        db.query(func.count(FeeFinding.id))
+        .filter(FeeFinding.owner_id == owner.id)
+        .scalar()
+        or 0
+    )
     consents = (
         db.query(Consent)
         .filter(Consent.owner_id == owner.id)
@@ -96,8 +110,8 @@ def privacy_summary(
             "documents": len(docs),
             "import_rows": int(count_rows),
             "transactions": int(count_txns),
-            "reconciliation_runs": 0,
-            "fee_findings": 0,
+            "reconciliation_runs": int(count_runs),
+            "fee_findings": int(count_fees),
             "category_rules": int(count_rules),
             "consents": len(consents),
             "audit_events": int(count_audit),

@@ -35,10 +35,14 @@ async def upload_document(
     db: Session = Depends(purge_db),
     settings: Settings = Depends(get_settings),
 ) -> dict:
-    _ = pdf_password
     check_rate_limit(
         f"upload:owner:{ctx.owner.id}", settings.rate_limit_upload_per_minute, 60
     )
+    pdf_password_key = f"pdf_password:owner:{ctx.owner.id}"
+    if pdf_password:
+        # Peek only: once two wrong guesses were recorded the window locks
+        # further password attempts (including a correct guess) for 10 minutes.
+        check_rate_limit(pdf_password_key, limit=2, window_seconds=600, record=False)
     existing_count = (
         db.query(func.count(doc_service.Document.id))
         .filter(doc_service.Document.owner_id == ctx.owner.id)
@@ -74,9 +78,12 @@ async def upload_document(
             provider=provider,
             filename=filename,
             data=data,
+            pdf_password=pdf_password,
         )
-    except AppError:
+    except AppError as exc:
         db.rollback()
+        if exc.code == "pdf_password_invalid":
+            check_rate_limit(pdf_password_key, limit=2, window_seconds=600)
         raise
     rows_payload = [
         doc_service.serialize_row(row, txn) for row, txn in pairs

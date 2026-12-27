@@ -8,12 +8,18 @@ from pathlib import Path
 
 import pytest
 from tools.synth.generator import LAYOUT_VARIANTS, generate_all, generate_scenario
+from tools.synth.pdf_writers import SYNTH_PDF_PASSWORD, write_pdf_fixtures
 from tools.synth.scenarios import SCENARIOS
 
 from app.analysis.money import gst_18
+from app.processing.errors import FileProcessingError
 from app.processing.extractors import read_workbook
 from app.processing.mapping.hdfc import map_hdfc_workbook
-from app.processing.pipeline import process_bank_document, process_upi_structured
+from app.processing.pipeline import (
+    process_bank_document,
+    process_upi_pdf,
+    process_upi_structured,
+)
 from app.schemas.common import AppStatus, Channel, RefQuality, RowStatus, TxnType
 
 BANK_FORMATS = ("xls", "xlsx", "csv")
@@ -70,10 +76,115 @@ def test_all_scenario_files_and_manifest(generated):
             assert (folder / f"bank.{fmt}").is_file()
         assert (folder / "upi.json").is_file()
         assert (folder / "upi.csv").is_file()
+        assert (folder / "bank.pdf").is_file()
+        assert (folder / "upi.pdf").is_file()
         assert (folder / "answer_key.json").is_file()
     for name in LAYOUT_VARIANTS:
         assert (generated / "_layouts" / name / "expected.json").is_file()
 
+
+
+def _pdf_signature(doc):
+    return [
+        (row.row_index, row.txn, row.checks)
+        for row in doc.rows
+    ]
+
+
+def test_pdf_parity_all_scenarios(generated):
+    for sid in SCENARIOS:
+        folder = generated / sid
+        bank_pdf = process_bank_document((folder / "bank.pdf").read_bytes(), "bank.pdf")
+        bank_xls = _bank_doc(generated, sid)
+        assert bank_pdf.meta.parser_id == "hdfc_pdf"
+        assert bank_pdf.meta.parser_version == "1.0"
+        assert bank_pdf.meta.source_format == "pdf"
+        assert bank_pdf.meta.statement == bank_xls.meta.statement, sid
+        assert _pdf_signature(bank_pdf) == _pdf_signature(bank_xls), sid
+
+        if sid == "password_pdf":
+            with pytest.raises(FileProcessingError) as exc:
+                process_upi_pdf((folder / "upi.pdf").read_bytes())
+            assert exc.value.code == "pdf_password_required"
+            with pytest.raises(FileProcessingError) as exc:
+                process_upi_pdf((folder / "upi.pdf").read_bytes(), password="wrong-pass")
+            assert exc.value.code == "pdf_password_invalid"
+            with pytest.raises(FileProcessingError) as exc:
+                process_upi_pdf(
+                    (folder / "upi.pdf").read_bytes(), password=SYNTH_PDF_PASSWORD
+                )
+            assert exc.value.code == "no_transactions_found"
+            continue
+
+        upi_pdf = process_upi_pdf((folder / "upi.pdf").read_bytes())
+        upi_struct = _upi_doc(generated, sid)
+        assert upi_pdf.meta.parser_id == "gpay_pdf"
+        assert upi_pdf.meta.parser_version == "1.0"
+        assert upi_pdf.meta.source_format == "pdf"
+        assert upi_pdf.meta.statement == upi_struct.meta.statement, sid
+        assert _pdf_signature(upi_pdf) == _pdf_signature(upi_struct), sid
+
+
+def test_pdf_generation_is_deterministic_all_scenarios(tmp_path):
+    first = tmp_path / "one"
+    second = tmp_path / "two"
+    write_pdf_fixtures(str(first))
+    write_pdf_fixtures(str(second))
+    for sid in SCENARIOS:
+        for name in ("bank.pdf", "upi.pdf"):
+            assert (first / sid / name).read_bytes() == (second / sid / name).read_bytes(), (
+                sid,
+                name,
+            )
+
+
+def test_pdf_multipage_and_wrapped_fixtures(generated):
+    from pypdf import PdfReader
+
+    multi_bank = PdfReader(generated / "mixed_channels_bank" / "bank.pdf")
+    assert len(multi_bank.pages) >= 2
+    multi_upi = PdfReader(generated / "refund_pair" / "upi.pdf")
+    assert len(multi_upi.pages) >= 2
+
+    wrapped_bank = process_bank_document(
+        (generated / "wrapped_pdf_narration" / "bank.pdf").read_bytes(), "bank.pdf"
+    )
+    assert wrapped_bank.rows[1].txn.narration_raw == (
+        "UPI-APOLLO PHARMACY-apollo@okaxis-HDFC-412345678915-MEDICAL"
+    )
+    wrapped_upi = process_upi_pdf(
+        (generated / "wrapped_pdf_narration" / "upi.pdf").read_bytes()
+    )
+    assert wrapped_upi.rows[1].txn.remarks == "Paid for MEDICAL\nwith UPI Circle"
+
+
+def test_committed_pdf_fixtures_parse_like_generated(generated):
+    committed = Path(__file__).resolve().parents[1] / "fixtures" / "pdf"
+    for sid in SCENARIOS:
+        for name in ("bank.pdf", "upi.pdf"):
+            committed_path = committed / sid / name
+            assert committed_path.is_file(), (sid, name)
+        bank_committed = process_bank_document(
+            (committed / sid / "bank.pdf").read_bytes(), "bank.pdf"
+        )
+        bank_generated = process_bank_document(
+            (generated / sid / "bank.pdf").read_bytes(), "bank.pdf"
+        )
+        assert _pdf_signature(bank_committed) == _pdf_signature(bank_generated), sid
+        if sid == "password_pdf":
+            with pytest.raises(FileProcessingError) as committed_exc:
+                process_upi_pdf((committed / sid / "upi.pdf").read_bytes())
+            with pytest.raises(FileProcessingError) as generated_exc:
+                process_upi_pdf((generated / sid / "upi.pdf").read_bytes())
+            assert committed_exc.value.code == generated_exc.value.code
+            continue
+        upi_committed = process_upi_pdf(
+            (committed / sid / "upi.pdf").read_bytes()
+        )
+        upi_generated = process_upi_pdf(
+            (generated / sid / "upi.pdf").read_bytes()
+        )
+        assert _pdf_signature(upi_committed) == _pdf_signature(upi_generated), sid
 
 def test_bank_format_parity_all_scenarios(generated):
     for sid in SCENARIOS:

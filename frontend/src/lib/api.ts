@@ -204,13 +204,17 @@ export function uploadDocument(
   kind: string,
   provider: string,
   consentVersion: string,
-  csrf: string
+  csrf: string,
+  pdfPassword?: string
 ) {
   const formData = new FormData()
   formData.append('file', file)
   formData.append('kind', kind)
   formData.append('provider', provider)
   formData.append('consent_version', consentVersion)
+  if (pdfPassword) {
+    formData.append('pdf_password', pdfPassword)
+  }
   return apiFetch<UploadResponse>('/api/documents', {
     method: 'POST',
     body: formData,
@@ -273,4 +277,234 @@ export function deleteAccount(password: string, csrf: string) {
 
 export function getAudit(csrf: string, limit = 50) {
   return apiFetch<{ events: AuditEvent[] }>(`/api/audit?limit=${limit}`, { needsCsrf: true, csrf })
+}
+
+export interface TransactionSummary {
+  id: string
+  source_side: 'bank' | 'upi' | string
+  txn_date: string | null
+  txn_time: string | null
+  direction: 'debit' | 'credit' | string
+  amount_paise: number
+  balance_after_paise: number | null
+  narration_raw: string
+  channel: string
+  ref_id: string | null
+  ref_quality: string
+  vpa: string | null
+  counterparty: string | null
+  remarks: string | null
+  linked_account_hint: string | null
+  app_status: string | null
+  txn_type: string
+  is_fee: boolean
+  fee_type: string | null
+  category_id: string | null
+  category_source: string | null
+  category_rule: string | null
+}
+
+export interface FeeFinding {
+  id: string
+  run_id: string
+  transaction_id: string
+  fee_type: string
+  rule_id: string | null
+  detected_amount_paise: number
+  expected_gst_paise: number | null
+  linked_transaction_id: string | null
+  status: string
+  explanation: string
+  created_at: string
+}
+
+export interface RunStats {
+  group_count?: number
+  group_types?: Record<string, number>
+  open_by_reason?: Record<string, number>
+  auto_groups?: number
+  suggested_groups?: number
+  accepted_groups?: number
+  rejected_groups?: number
+  open_count?: number
+  fee_finding_count?: number
+  ruleset_version?: string
+  window_days?: number
+  refund_window_days?: number
+  warnings?: string[]
+  category_totals?: Record<string, Record<string, number>>
+  [key: string]: unknown
+}
+
+export interface RunSummary {
+  id: string
+  bank_document_id: string
+  upi_document_id: string
+  window_days: number
+  refund_window_days: number
+  ruleset_version: string
+  stats: RunStats
+  created_at: string
+}
+
+export interface RunDetail extends RunSummary {
+  group_count: number
+  group_counts: Record<string, number>
+  fee_findings: FeeFinding[]
+}
+
+export interface GroupMember {
+  transaction_id: string
+  side: string
+  role: string
+  txn: TransactionSummary | null
+}
+
+export interface GroupEvidence {
+  id: string
+  transaction_id: string | null
+  side: string
+  quote: string
+  rule_explanation: string
+  calculation: Record<string, unknown>
+}
+
+export interface MatchGroup {
+  id: string
+  run_id: string
+  type: string
+  rule_id: string | null
+  rule_version: string | null
+  status: string
+  reason_code: string | null
+  score: number | null
+  explanation: string
+  calc: Record<string, unknown>
+  sort_order: number
+  created_at: string
+  decided_at: string | null
+  members: GroupMember[]
+  evidence: GroupEvidence[]
+}
+
+export interface CategoryDef {
+  id: string
+  label: string
+}
+
+export interface UserCategoryRule {
+  id: string
+  field: string
+  pattern: string
+  category_id: string
+  priority: number
+  created_at: string
+}
+
+export interface CategoriesResponse {
+  ruleset_version: string
+  categories: CategoryDef[]
+  user_rules: UserCategoryRule[]
+  category_summary: { counts: Record<string, number> }
+}
+
+export interface CategoryPatchResponse {
+  transaction: TransactionSummary
+  category_summary: { counts: Record<string, number> }
+  saved_rule: UserCategoryRule | null
+}
+
+export function createReconciliation(
+  bankDocumentId: string,
+  upiDocumentId: string,
+  windowDays: number | undefined,
+  csrf: string
+) {
+  return apiFetch<RunDetail>('/api/reconciliations', {
+    method: 'POST',
+    body: {
+      bank_document_id: bankDocumentId,
+      upi_document_id: upiDocumentId,
+      window_days: windowDays,
+    },
+    needsCsrf: true,
+    csrf,
+  })
+}
+
+export function listReconciliations(csrf: string) {
+  return apiFetch<{ runs: RunSummary[] }>('/api/reconciliations', { needsCsrf: true, csrf })
+}
+
+export function getReconciliation(runId: string, csrf: string) {
+  return apiFetch<RunDetail>(`/api/reconciliations/${runId}`, { needsCsrf: true, csrf })
+}
+
+export function listGroups(
+  runId: string,
+  filters: { type?: string; status?: string; reason?: string },
+  csrf: string
+) {
+  const params = new URLSearchParams()
+  if (filters.type) params.set('type', filters.type)
+  if (filters.status) params.set('status', filters.status)
+  if (filters.reason) params.set('reason', filters.reason)
+  const suffix = params.toString()
+  return apiFetch<{ run_id: string; count: number; groups: MatchGroup[] }>(
+    `/api/reconciliations/${runId}/groups${suffix ? `?${suffix}` : ''}`,
+    { needsCsrf: true, csrf }
+  )
+}
+
+export function decideGroup(groupId: string, decision: 'accept' | 'reject', csrf: string) {
+  return apiFetch<MatchGroup>(`/api/groups/${groupId}/decision`, {
+    method: 'POST',
+    body: { decision },
+    needsCsrf: true,
+    csrf,
+  })
+}
+
+export function listTransactions(csrf: string) {
+  return apiFetch<{ count: number; transactions: TransactionSummary[] }>('/api/transactions', {
+    needsCsrf: true,
+    csrf,
+  })
+}
+
+export function getCategories(csrf: string) {
+  return apiFetch<CategoriesResponse>('/api/categories', { needsCsrf: true, csrf })
+}
+
+export function listCategoryRules(csrf: string) {
+  return apiFetch<{ rules: UserCategoryRule[] }>('/api/category-rules', { needsCsrf: true, csrf })
+}
+
+export function createCategoryRule(
+  payload: { field: string; pattern: string; category_id: string; priority?: number },
+  csrf: string
+) {
+  return apiFetch<UserCategoryRule>('/api/category-rules', {
+    method: 'POST',
+    body: payload,
+    needsCsrf: true,
+    csrf,
+  })
+}
+
+export function deleteCategoryRule(ruleId: string, csrf: string) {
+  return apiFetch(`/api/category-rules/${ruleId}`, { method: 'DELETE', needsCsrf: true, csrf })
+}
+
+export function patchTransactionCategory(
+  transactionId: string,
+  payload: { category_id: string; save_rule?: { field: string; pattern: string } },
+  csrf: string
+) {
+  return apiFetch<CategoryPatchResponse>(`/api/transactions/${transactionId}/category`, {
+    method: 'PATCH',
+    body: payload,
+    needsCsrf: true,
+    csrf,
+  })
 }

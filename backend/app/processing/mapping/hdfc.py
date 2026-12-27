@@ -113,7 +113,8 @@ def _header_score(mapping: dict[str, int]) -> bool:
 
 def _parse_period(text: str):
     m = re.search(
-        r"(?i)statement\s*from\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*to\s*(\d{1,2})/(\d{1,2})/(\d{4})",
+        r"(?i)statement\s*from\s*:?\s*(\d{1,2})/(\d{1,2})/(\d{4})"
+        r"\s*to\s*:?\s*(\d{1,2})/(\d{1,2})/(\d{4})",
         text,
     )
     if not m:
@@ -133,7 +134,7 @@ def _parse_last4(text: str) -> str | None:
 
 
 def _parse_balance(text: str, key: str) -> int | None:
-    m = re.search(rf"(?i){key}[^\d]{{0,30}}([\d,]+\.\d{{2}})\b", text)
+    m = re.search(rf"(?i){key}[^\d]{{0,30}}([\d,]+\.\d{{1,2}})\b", text)
     if not m:
         return None
     try:
@@ -177,6 +178,7 @@ def map_hdfc_workbook(
         )
 
     preamble_parts: list[str] = []
+    footer_parts: list[str] = []
     tables: list = []  # per sheet: (header_row_index, header_mapping) or None
     first_sheet_idx = -1
     first_header_row = -1
@@ -241,6 +243,18 @@ def map_hdfc_workbook(
             upper = joined.upper()
             if "END OF STATEMENT" in upper:
                 break
+            if "STATEMENT SUMMARY" in upper:
+                tail_rows = sheet.rows[row_idx:]
+                tail_width = max((len(r) for r in tail_rows), default=0)
+                for col in range(tail_width):
+                    col_text = " ".join(
+                        r[col].strip()
+                        for r in tail_rows
+                        if col < len(r) and r[col].strip()
+                    )
+                    if col_text:
+                        footer_parts.append(col_text)
+                break
             if (
                 not slot_cells.get("date")
                 and not slot_cells.get("narration")
@@ -286,12 +300,19 @@ def map_hdfc_workbook(
             "header detected but no transaction rows were found",
         )
 
+    footer_text = " ".join(footer_parts)
+    opening = base_meta.opening_balance_paise
+    if opening is None and footer_text:
+        opening = _parse_balance(footer_text, "opening")
+    closing = base_meta.closing_balance_paise
+    if closing is None and footer_text:
+        closing = _parse_balance(footer_text, "closing")
     metadata = StatementMeta(
         period_start=base_meta.period_start,
         period_end=base_meta.period_end,
         account_masked=base_meta.account_masked,
-        opening_balance_paise=base_meta.opening_balance_paise,
-        closing_balance_paise=base_meta.closing_balance_paise,
+        opening_balance_paise=opening,
+        closing_balance_paise=closing,
     )
 
     return HdfcTable(

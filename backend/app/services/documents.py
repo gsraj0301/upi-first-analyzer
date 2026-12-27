@@ -18,7 +18,11 @@ from app.models.entities import Document, ImportRow, Owner, Transaction
 from app.processing.errors import FileProcessingError
 from app.processing.limits import MAX_ROWS
 from app.processing.normalizers import parse_bank_row, parse_date, parse_upi_row
-from app.processing.pipeline import process_bank_document, process_upi_structured
+from app.processing.pipeline import (
+    process_bank_document,
+    process_upi_pdf,
+    process_upi_structured,
+)
 from app.processing.validators.balance import validate_balance_chain
 from app.processing.validators.rows import validate_rows
 from app.schemas.common import RowStatus
@@ -64,8 +68,8 @@ _PLAIN_MESSAGES = {
     ),
     "unsupported_file_type": (
         "That file type isn't supported here. Upload an HDFC "
-        "Excel/CSV bank statement or a GPay structured CSV/JSON "
-        "report. PDF statements arrive in a later phase."
+        "Excel/CSV/PDF bank statement or a GPay CSV/JSON/PDF "
+        "report."
     ),
     "no_transactions_found": (
         "No transactions were found in that statement. Check that you uploaded the right file."
@@ -84,11 +88,15 @@ _PLAIN_MESSAGES = {
     "parse_failed": (
         "We couldn't read that file. It may be damaged or in an unexpected format."
     ),
+    "too_many_pages": (
+        "That PDF has too many pages. Please split the statement and upload the parts "
+        "separately."
+    ),
     "pdf_password_required": (
-        "This PDF needs a password. PDF statements are supported in a later phase."
+        "This PDF is password-protected. Enter the PDF password and try again."
     ),
     "pdf_password_invalid": (
-        "The PDF password was incorrect. PDF statements are supported in a later phase."
+        "The PDF password was incorrect. Check the password and try again."
     ),
 }
 
@@ -180,7 +188,14 @@ def _parse_upi_structured_upload(data: bytes, filename: str) -> ProcessedDocumen
     return process_upi_structured(rows_cells, meta)
 
 
-def parse_upload(kind: str, provider: str, filename: str, data: bytes) -> ProcessedDocument:
+def parse_upload(
+    kind: str,
+    provider: str,
+    filename: str,
+    data: bytes,
+    *,
+    pdf_password: str | None = None,
+) -> ProcessedDocument:
     if kind not in KINDS:
         raise AppError(
             422,
@@ -193,7 +208,9 @@ def parse_upload(kind: str, provider: str, filename: str, data: bytes) -> Proces
         raise AppError(422, "parse_failed", _PLAIN_MESSAGES["parse_failed"])
     extension = Path(filename).suffix.lower()
     allowed_extensions = (
-        {".xls", ".xlsx", ".csv"} if kind == "bank_statement" else {".json", ".csv"}
+        {".xls", ".xlsx", ".csv", ".pdf"}
+        if kind == "bank_statement"
+        else {".json", ".csv", ".pdf"}
     )
     if extension not in allowed_extensions:
         raise AppError(
@@ -201,7 +218,7 @@ def parse_upload(kind: str, provider: str, filename: str, data: bytes) -> Proces
             "unsupported_file_type",
             _PLAIN_MESSAGES["unsupported_file_type"],
         )
-    if data.startswith(b"%PDF-") or extension == ".pdf":
+    if extension != ".pdf" and data.startswith(b"%PDF-"):
         raise AppError(
             422,
             "unsupported_file_type",
@@ -213,11 +230,15 @@ def parse_upload(kind: str, provider: str, filename: str, data: bytes) -> Proces
                 raise FileProcessingError(
                     "provider_mismatch", "provider is not supported for bank statements"
                 )
-            return process_bank_document(data, filename, provider=provider)
+            return process_bank_document(
+                data, filename, provider=provider, password=pdf_password
+            )
         if provider not in ("auto", "gpay"):
             raise FileProcessingError(
                 "provider_mismatch", "provider is not supported for UPI reports"
             )
+        if extension == ".pdf":
+            return process_upi_pdf(data, password=pdf_password)
         return _parse_upi_structured_upload(data, filename)
     except FileProcessingError as exc:
         raise plain_error(exc) from exc
@@ -439,8 +460,9 @@ def create_document(
     provider: str,
     filename: str,
     data: bytes,
+    pdf_password: str | None = None,
 ) -> tuple[Document, list[tuple[ImportRow, Transaction | None]], dict, dict]:
-    processed = parse_upload(kind, provider, filename, data)
+    processed = parse_upload(kind, provider, filename, data, pdf_password=pdf_password)
     now = utcnow()
     if owner.kind == "account":
         expires_at = now + timedelta(days=settings.account_retention_days)
@@ -815,6 +837,14 @@ def delete_document(
                 "This document is used by a reconciliation. Delete the reconciliation first.",
                 {"runs": int(count)},
             )
+        if count and force:
+            db.execute(
+                text(
+                    "DELETE FROM reconciliation_runs "
+                    "WHERE bank_document_id = :doc OR upi_document_id = :doc"
+                ),
+                {"doc": document.id},
+            )
     log_audit(
         db,
         owner.id,
@@ -840,11 +870,23 @@ def delete_all_data(db: Session, owner: Owner) -> dict[str, int]:
         .scalar()
         or 0
     )
-    from app.models.entities import UserCategoryRule
+    from app.models.entities import FeeFinding, ReconciliationRun, UserCategoryRule
 
     rules = (
         db.query(func.count(UserCategoryRule.id))
         .filter(UserCategoryRule.owner_id == owner.id)
+        .scalar()
+        or 0
+    )
+    runs = (
+        db.query(func.count(ReconciliationRun.id))
+        .filter(ReconciliationRun.owner_id == owner.id)
+        .scalar()
+        or 0
+    )
+    fees = (
+        db.query(func.count(FeeFinding.id))
+        .filter(FeeFinding.owner_id == owner.id)
         .scalar()
         or 0
     )
@@ -862,6 +904,8 @@ def delete_all_data(db: Session, owner: Owner) -> dict[str, int]:
             "documents": int(docs),
             "import_rows": int(rows),
             "transactions": int(txns),
+            "reconciliation_runs": int(runs),
+            "fee_findings": int(fees),
             "category_rules": int(rules),
         },
     )
@@ -870,5 +914,7 @@ def delete_all_data(db: Session, owner: Owner) -> dict[str, int]:
         "documents": int(docs),
         "import_rows": int(rows),
         "transactions": int(txns),
+        "reconciliation_runs": int(runs),
+        "fee_findings": int(fees),
         "category_rules": int(rules),
     }

@@ -12,7 +12,9 @@ _lock = threading.Lock()
 _hits: dict[str, deque[float]] = defaultdict(deque)
 
 
-def check_rate_limit(key: str, limit: int, window_seconds: int = 60) -> None:
+def check_rate_limit(
+    key: str, limit: int, window_seconds: int = 60, *, record: bool = True
+) -> None:
     now = time.monotonic()
     cutoff = now - window_seconds
     with _lock:
@@ -28,7 +30,8 @@ def check_rate_limit(key: str, limit: int, window_seconds: int = 60) -> None:
                 {"retry_after_seconds": retry},
                 headers={"Retry-After": str(retry)},
             )
-        bucket.append(now)
+        if record:
+            bucket.append(now)
 
 
 def reset_rate_limits() -> None:

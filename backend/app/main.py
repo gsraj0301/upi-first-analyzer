@@ -5,9 +5,11 @@ from fastapi.staticfiles import StaticFiles
 from starlette.responses import JSONResponse
 
 from app.api.routes.auth import router as auth_router
+from app.api.routes.categories import router as categories_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.health import router as health_router
 from app.api.routes.privacy import router as privacy_router
+from app.api.routes.reconciliations import router as reconciliations_router
 from app.core.config import get_settings
 from app.core.errors import error_body, register_exception_handlers
 from app.core.logging import install_pii_log_filter
@@ -59,6 +61,8 @@ def create_app() -> FastAPI:
     app.include_router(health_router, prefix="/api")
     app.include_router(auth_router, prefix="/api")
     app.include_router(documents_router, prefix="/api")
+    app.include_router(reconciliations_router, prefix="/api")
+    app.include_router(categories_router, prefix="/api")
     app.include_router(privacy_router, prefix="/api")
 
     static_dir = Path(settings.static_dir)

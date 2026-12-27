@@ -134,7 +134,7 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 | `fee_type` | text? | catalog key when `is_fee` |
 | `category_id` | text? | system category id |
 | `category_source` | `rule \| user`? | user overrides sticky |
-| `category_rule` | text? | evidence of categorisation: `C-xxxx:keyword`, `U-<id>`, or `user` |
+| `category_rule` | text? | evidence of categorisation: descriptive system evidence like `C-0007 (shopping: flipkart)`, user rule `U-<id>`, `USER-OVERRIDE`, or explicit constants such as `FEE-PRECEDENCE`, `REFUND-TYPE`, `REFUND-TOKEN`, `CHANNEL-CASH`, `UPI-P2P-DEFAULT`, `FALLBACK-OTHER` |
 | `created_at` | timestamptz | |
 
 ### 5.2 Import row (preview/fix + lineage)
@@ -154,10 +154,10 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 
 ### 5.4 Reconciliation run, groups, evidence
 - `reconciliation_runs(id, owner_id, bank_document_id, upi_document_id, window_days, refund_window_days, ruleset_version, stats_json, created_at)`
-- `match_groups(id, owner_id, run_id, type in {exact, fee_adjusted, batch, refund, likely, open}, rule_id?, rule_version?, status in {auto, suggested, accepted, rejected}, reason_code?, score?, explanation, calc_json, created_at, decided_at?)`
+- `match_groups(id, owner_id, run_id, type in {exact, fee_adjusted, batch, refund, likely, open}, rule_id?, rule_version?, status in {auto, suggested, accepted, rejected}, reason_code?, score?, explanation, calc_json, sort_order, created_at, decided_at?)`
 - `group_members(id, owner_id, group_id, transaction_id, side in {bank, upi}, role in {primary, member, counterpart})`
 - `evidence(id, owner_id, group_id, transaction_id, side, quote, rule_explanation, calculation_json)`
-- `fee_findings(id, owner_id, run_id, transaction_id, fee_type, detected_amount_paise, expected_gst_paise?, linked_transaction_id?, status in {confirmed, suspected}, explanation)`
+- `fee_findings(id, owner_id, run_id, transaction_id, fee_type, rule_id?, detected_amount_paise, expected_gst_paise?, linked_transaction_id?, status in {confirmed, suspected}, explanation, sort_order)`
 - `stats_json`: counts by type/status/reason, totals, ruleset version, category totals.
 
 ### 5.5 Other tables
@@ -214,9 +214,9 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 - **FR-52** Fee transactions get `category_id = bank_fees` deterministically and are shown as findings, not as unexplained open items.
 
 ### 6.7 Categories
-- **FR-60** System taxonomy (17 categories, `RULES.md §8`) + deterministic keyword rules + user overrides + optional saved user rules; precedence per `RULES.md §8.3`.
+- **FR-60** System taxonomy (17 categories, `RULES.md §7`) + deterministic keyword rules + user overrides + optional saved user rules; precedence per `RULES.md §7.3`.
 - **FR-61** `PATCH /api/transactions/{id}/category` sets `category_source=user`; optional `save_rule` creates a user keyword rule. Re-runs/recategorisation never overwrite user-set categories.
-- **FR-62** Every categorised transaction stores its evidence in `category_rule` (`C-xxxx:keyword`, `U-<id>`, or `user`) and can show the rule/keyword that assigned it.
+- **FR-62** Every categorised transaction stores its evidence in `category_rule` (descriptive system rule like `C-0007 (shopping: flipkart)`, user rule `U-<id>`, `USER-OVERRIDE`, or constants such as `FEE-PRECEDENCE`/`REFUND-TOKEN`) and can show the rule/keyword that assigned it.
 
 ### 6.8 Dashboard, export, privacy
 - **FR-70** Dashboard shows: matched/unmatched counts, open items by reason, fees total & findings, spend by category, and run metadata (ruleset/parser versions, window, documents).
@@ -271,8 +271,9 @@ Common: same-origin `/api`, JSON; cookie session; `X-CSRF-Token` required for `P
 - `POST /api/groups/{id}/decision {decision: "accept"|"reject"}` → updated group
 
 ### 8.4 Categories
-- `GET /api/categories` → system taxonomy + user rules
-- `PATCH /api/transactions/{id}/category {category_id, save_rule?: {field, pattern}}` → updated txn/category summary
+- `GET /api/categories` → system taxonomy + category definitions + user rules + category summary
+- `GET /api/transactions` → owner-scoped transactions (`{count, transactions}`), ordered newest first, for the Categories screen
+- `PATCH /api/transactions/{id}/category {category_id, save_rule?: {field, pattern}}` → updated txn/category summary + optional saved rule
 - `POST /api/category-rules {field, pattern, category_id, priority?}` → rule
 - `GET /api/category-rules`, `DELETE /api/category-rules/{id}`
 
@@ -303,8 +304,11 @@ Examples: `V04` on that row is error; `V05` opening missing and `V06` out-of-ord
 ### 9.2 File-level errors (422, no partial persist)
 `file_too_large`, `too_many_rows`, `unsupported_file_type`, `pdf_password_required`, `pdf_password_invalid`, `no_transactions_found`, `header_not_found`, `not_a_statement`, `provider_mismatch`, `parse_failed`.
 
-### 9.3 Analysis errors
-`document_not_confirmed`, `document_kind_mismatch`, `period_no_overlap` (warning), `run_incomplete`.
+### 9.3 Analysis/category errors
+- `422`: `document_not_confirmed`, `document_kind_mismatch`, `invalid_window`, `run_incomplete`, `invalid_filter`, `invalid_decision`, `invalid_category`, `invalid_rule`; `period_no_overlap` is a warning.
+- `409`: `invalid_group_state` (decision only on `suggested` groups).
+- `404`: `not_found` for run/group/rule/transaction not owned or absent.
+- `window_days` defaults to `settings.match_window_days` and must be 0–7; `rule priority` must be -100..100; rule pattern 1–255 chars; rule field in `counterparty|narration|vpa`.
 
 ### 9.4 Deletion semantics
 Document referenced by a run: `409 document_in_use` unless `force=true` (removes referencing runs/groups/evidence/fees). Delete-all removes documents, transactions, runs, rules; account delete also removes user/sessions/consents (audit log retained only as minimal deletion event per DPDP records? — v1 hard-deletes everything, see `TRUST_PRIVACY.md §5.4`).
@@ -356,7 +360,7 @@ Using the provided November 2026 HDFC `.xls` (123 rows) and GPay PDF (125 txns, 
 - HDFC parses 123 rows: 114 UPI debit, 1 UPI credit, 4 NEFT (3 CR/1 DR), 1 IMPS CR, 1 POS DR, 1 ACH DR, 1 IB BILLPAY DR; balance chain 0 mismatches.
 - GPay parses 125 txns: 116 paid, 8 received, 1 self-transfer; linked hints: 112 from reconciled HDFC account (111 paid + 1 self-transfer), 8 receipts to another linked account, 2 paid from another linked bank account, 3 paid from a card.
 - With the **unmasked original HDFC file**: 112 exact-ref matches (M1 exact), same date, exact amount; 0 GPay-internal leftover.
-- With the **masked shared copy** (bank refs/VPA masked): same 112 pairs surface via M5 likely (amount + same date + counterparty fuzzy), not M1.
+- With the **masked shared copy** (VPA/narration partially masked but full 12-digit RRNs intact on both sides): same 112 pairs surface via M1 exact; M5 likely would apply only if the bank refs themselves were masked.
 - Open items: 2 bank-only UPI debits (₹959, ₹95 on 10 Nov) → O10; 1 bank-only UPI credit (₹144.25 on 13 Nov) → O10; 8 non-UPI bank rows → O05; 13 GPay external rows → O03.
 - Fee findings: 0 in this month (no bank charges present); fee detection is proven by synthetic scenarios.
 
