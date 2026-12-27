@@ -32,3 +32,4 @@ frontend/.vite/
 .idea/
 .vscode/
 backend/static/
+.neon
