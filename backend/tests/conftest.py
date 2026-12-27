@@ -76,7 +76,7 @@ def upload_file(  # noqa: E501
     *,
     kind="bank_statement",
     provider="auto",
-    consent_version="2026-12-26",
+    consent_version="2026-12-27",
     filename=None,
     pdf_password=None,
 ):

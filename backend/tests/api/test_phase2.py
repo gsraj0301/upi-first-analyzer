@@ -203,7 +203,7 @@ class TestUpload:
             data={
                 "kind": "bank_statement",
                 "provider": "auto",
-                "consent_version": "2026-12-26",
+                "consent_version": "2026-12-27",
             },
             headers=headers,
         )
@@ -215,7 +215,7 @@ class TestUpload:
             data={
                 "kind": "bank_statement",
                 "provider": "auto",
-                "consent_version": "2026-12-26",
+                "consent_version": "2026-12-27",
                 "pdf_password": "x",
             },
             headers=headers,
@@ -228,7 +228,7 @@ class TestUpload:
             data={
                 "kind": "bank_statement",
                 "provider": "auto",
-                "consent_version": "2026-12-26",
+                "consent_version": "2026-12-27",
             },
             headers=headers,
         )
@@ -241,7 +241,7 @@ class TestUpload:
             data={
                 "kind": "bank_statement",
                 "provider": "auto",
-                "consent_version": "2026-12-26",
+                "consent_version": "2026-12-27",
             },
             headers=headers,
         )
@@ -265,7 +265,7 @@ class TestUpload:
             data={
                 "kind": "bank_statement",
                 "provider": "auto",
-                "consent_version": "2026-12-26",
+                "consent_version": "2026-12-27",
             },
             headers=headers,
         )
@@ -286,7 +286,7 @@ class TestUpload:
             data={
                 "kind": "bank_statement",
                 "provider": "auto",
-                "consent_version": "2026-12-26",
+                "consent_version": "2026-12-27",
             },
             headers=headers,
         )
@@ -352,7 +352,7 @@ class TestUpload:
             data={
                 "kind": "bank_statement",
                 "provider": "auto",
-                "consent_version": "2026-12-26",
+                "consent_version": "2026-12-27",
             },
             headers=headers,
         )
@@ -526,7 +526,7 @@ class TestPrivacy:
         assert summary["region"] == "Singapore"
         assert summary["subprocessors"]
         assert summary["consent"]["active"] is True
-        assert summary["consent"]["policy_version"] == "2026-12-26"
+        assert summary["consent"]["policy_version"] == "2026-12-27"
         assert summary["documents"][0]["account_masked"] == "7679"
         with db_sessionmaker() as db:
             docs = db.query(Document).all()

@@ -198,7 +198,7 @@ OCR of scanned images, PhonePe/Paytm adapters, PDF layout changes beyond fixture
 - [ ] Trust surfaces: `/privacy` notice (versioned — includes third-party counterparty notice + honest deletion-log text), `/trust` or `/security`, `/.well-known/security.txt`, footer contact/grievance email, claim copy checked against `TRUST_PRIVACY.md §11`; consent version bumped to match live notice.
 - [ ] Privacy centre completion: delete-all data (Private Session), consent/retention status; retention purge verified. Delete-account UI, audit log view, and export are **deferred from v1**.
 - [ ] Compliance/security: ASVS L1-subset self-review, friendly external review, dependency/secret scans, incident runbook filled with real contacts, subprocessor list live.
-- [ ] Deploy: Render Free (Singapore) + Neon Free (Singapore) via `render.yaml`; secrets in Render env; migrations on deploy; verify cold start, upload caps, 10 MB, 5k rows; pace bandwidth (5 GB/mo); set spend alerts.
+- [ ] Deploy: Render Free (Singapore) + Neon Free (Singapore) via `render.yaml`; **app deployed to Render** (auto-deploy from `main`), Neon project `bold-wave-66298709` linked via `neon init`; **env vars (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `APP_SECRET`) pending in Render dashboard**; verify cold start, upload caps, 10 MB, 5k rows; pace bandwidth (5 GB/mo); set spend alerts.
 - [ ] CI/CD: main → Render auto-deploy; CI runs full gate; docs updated.
 - [ ] Demo package: synthetic-only demo files (NOT the real samples) for the landing "try sample"; walkthrough; screenshots with no real data.
 - [ ] Post-deploy verification checklist (health, private session, upload, reconcile, delete-all, headers, logs hygiene, Neon storage).
