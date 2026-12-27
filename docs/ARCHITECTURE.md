@@ -73,7 +73,7 @@ A mobile-friendly web app where an individual uploads their **bank statement** (
 
 ### 4.1 Frontend (`frontend/`)
 - React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + Chart.js 4.
-- Mobile-first screens (see `SPEC.md §7`): Upload & consent, Row preview/fix, Review queue, Dashboard, Categories, Export, Privacy centre.
+- Mobile-first screens (see `SPEC.md §7`): Landing, Consent & Upload, Row preview/fix, Reconciliation review queue, Dashboard, Categories, Privacy centre, trust pages (`/privacy`, `/security`, `/terms`, reachable without a session). Navbar on all pages (session links: Upload/Matches/Dashboard/Categories/Privacy centre; public links: Privacy/Security/Terms; mobile hamburger; LogoMark home button); Footer on all pages ("Made by Raj Gv", Privacy/Security/Terms links, navigated via `onNavigate` callback).
 - Talks only to same-origin `/api/*`; no third-party scripts, analytics or fonts on app pages (`TRUST_PRIVACY.md`).
 
 ### 4.2 API layer (`backend/app/api`, `app/services`)
@@ -148,7 +148,7 @@ Account login → owner(kind=account) + session cookie **(deferred from v1 UI)**
 ```
 
 ### 5.5 Export
-`GET /api/reconciliations/{id}/export?format=xlsx|pdf` builds the report on demand from stored results (summary, groups with evidence quotes, open items, fee findings, category totals, methodology/ruleset version). No new analysis is run at export time.
+**Omitted from v1** per user decision. When added: `GET /api/reconciliations/{id}/export?format=xlsx|pdf` builds the report on demand from stored results (summary, groups with evidence quotes, open items, fee findings, category totals, methodology/ruleset version). No new analysis is run at export time.
 
 ---
 
@@ -209,7 +209,7 @@ All routes under `/api`, JSON unless noted. Mutating requests require the CSRF h
 | `GET /api/transactions` | owner-scoped transaction list for category review | 3 |
 | `PATCH /api/transactions/{id}/category` | user category override (+ optional save rule) | 3 |
 | `POST/GET/DELETE /api/category-rules` | manage user keyword rules | 3 |
-| `GET /api/reconciliations/{id}/export?format=xlsx\|pdf` | report export | 4 |
+| `GET /api/reconciliations/{id}/export?format=xlsx\|pdf` | report export | **omitted from v1** |
 | `GET /api/privacy/summary` / `POST /api/privacy/delete-all` | what-we-store + wipe | 2 |
 | `DELETE /api/account` | delete account, owner data, sessions | 2/4 |
 | `GET /api/audit` | user-visible audit log | 2 |

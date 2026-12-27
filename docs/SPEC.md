@@ -13,7 +13,7 @@ A mobile-friendly web app where an individual uploads two files for the same per
 2. Reconciliation: exact matches, fee-adjusted matches, likely matches (user confirms), and unmatched items explained by reason.
 3. Bank fee/charge detection with plain-language evidence.
 4. Deterministic spend categorisation with user corrections.
-5. Dashboard + exportable report (Excel/PDF) and a privacy receipt.
+5. Dashboard + a privacy receipt. (Exportable report omitted from v1 per user decision.)
 
 **v1 data targets:** HDFC bank statements (Excel; PDF in Phase 3b) and Google Pay statements (PDF). **v1 user:** individuals reconciling their own account. **v1 default mode:** Private Session (no signup), optional account to keep history.
 
@@ -93,9 +93,9 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 3. User Accepts/Rejects suggested groups (audit logged). Rejected group members display as open items.
 4. User changes categories inline; optional "always categorise this counterparty/pattern as X" creates a user rule.
 
-### J6 — Dashboard & export
-- Summary cards, charts (spend by category, monthly/fee totals), groups + open items + fees tables.
-- Export XLSX or PDF report with summary, group table, evidence quotes, open items, fees, category totals, ruleset/parser versions, privacy note.
+### J6 — Dashboard
+- Summary cards, charts (spend by category), groups + open items + fees tables.
+- Export (XLSX/PDF report) **omitted from v1 per user decision**. When added: summary, group table, evidence quotes, open items, fees, category totals, ruleset/parser versions, privacy note.
 
 ### J7 — Deletion
 - Delete single document (cascades rows/transactions and runs referencing it become stale → blocked while referenced or soft-invalidated; see §9.4).
@@ -220,7 +220,7 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 
 ### 6.8 Dashboard, export, privacy
 - **FR-70** Dashboard shows: matched/unmatched counts, open items by reason, fees total & findings, spend by category, and run metadata (ruleset/parser versions, window, documents).
-- **FR-71** Exports: XLSX (sheets: Summary, Match Groups, Open Items, Fees, Transactions, Evidence) and PDF (summary + evidence appendix + methodology/privacy note); generated from stored run data only.
+- **FR-71** Exports: **omitted from v1** per user decision. When re-added: XLSX (sheets: Summary, Match Groups, Open Items, Fees, Transactions, Evidence) and PDF (summary + evidence appendix + methodology/privacy note); generated from stored run data only.
 - **FR-72** Privacy Receipt per upload: read rows count, stored counts (documents/rows/transactions), discarded raw file notice + timestamp, masked account display, retention expiry.
 - **FR-73** What-we-store summary (`GET /api/privacy/summary`), delete-all (`POST /api/privacy/delete-all`), document delete, account delete; audit logged.
 - **FR-74** Public pages: `/privacy` notice (versioned), `/security` (controls + disclosure), `/.well-known/security.txt`.
@@ -231,14 +231,15 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 
 | # | Screen | Key elements | States |
 |---|---|---|---|
-| 1 | Landing | Value prop, "No bank login/OTP", how it works (3 steps), trust strip (raw files never stored, evidence on every match), CTA **Analyze privately**, optional sign in | — |
-| 2 | Consent & Upload | Plain-language consent checkbox (versioned), drag/drop or file picker, kind auto-detected + override, provider badge, PDF password field (shown when needed), caps hint, Privacy Receipt after upload | uploading / parsing / error (plain language) / success |
-| 3 | Row preview & fix | Summary header (rows, flagged count, period, account ••••last4, balance-chain status); table (mobile cards) with flagged first; inline edit for flagged rows; Skip row; Confirm disabled while errors remain | parsed / needs_review / confirmed |
+| 1 | Landing | Headline "Your bank and UPI statements, matched.", hero image/PreviewCard, 3-step "How it works", trust strip (No bank login, File never stored, Evidence on every match), CTA **Analyze privately**, GitHub issues contact link, footer copyright "Made by Raj Gv". | — |
+| 2 | Consent & Upload | Plain-language consent checkbox (versioned), single self-contained upload area (Bank statement / UPI statement), drag & drop / file picker, PDF password shown only when PDF selected, consent label with "Read the privacy notice" button, h-12 "Upload and preview" submit button; provider auto-detected ('auto'), no provider selector; privacy receipt after each upload. | uploading / parsing / error (plain language) / success |
+| 3 | Row preview & fix | Summary header (rows, flagged count, period, account ••••last4, balance-chain status); table (mobile cards) with flagged first; inline edit for flagged rows; Skip row action; Confirm disabled while errors remain; collapsible `<details>` run details with arithmetic. | parsed / needs_review / confirmed |
 | 4 | Reconciliation setup & results | Two document selectors + window; summary cards (auto, suggested, open, fees); tabs/segments: Exact, Suggested, Open by reason, Fees; group cards with members, amounts, evidence drawer (source lines + rule + calc); Accept/Reject | no docs / running / completed / error |
-| 5 | Dashboard | Chart.js: spend by category (doughnut), monthly/fee trend (bar/line, if multiple periods); top categories; fee findings; category coverage; run metadata | — |
-| 6 | Categories | List transactions, change category inline, "save rule" toggle, manage user rules | — |
-| 7 | Export | Download XLSX / PDF; report contents preview; note about evidence appendix | generating / ready |
-| 8 | Privacy centre | What we store (live counts + list of documents with expiry), Privacy Receipts, delete document / delete all / delete account, audit log, consent history | — |
+| 5 | Dashboard | **Max four summary cards:** Matched, Please check, Not matched, Bank charges (amounts in Indian number format); doughnut spend-by-category with data-table alternative below; fee findings section; collapsible run details (`<details>`) showing total and each finding; empty state shows "Upload your first statement" CTA when no data. | — |
+| 6 | Categories | List transactions, change category inline, "Always do this" toggle, category rule management; tabular-nums on amounts. | — |
+| 7 | Export | **omitted from v1** per user decision. Future: Download XLSX / PDF; report contents preview; note about evidence appendix. | generating / ready |
+| 8 | Privacy centre | What we store (live counts: documents/rows/transactions, retention expiry), receipts, delete document, delete all, delete account; trust pages (/privacy, /security, /terms) accessible outside session gate; footer includes "Made by Raj Gv", Privacy/Security/Terms links; activity log view available under account. | — |
+| 9 | Terms of use | Plain-language terms v2026-12-27, versioned; skips session gate; accessible from footer. | — |
 
 Accessibility: labels on inputs, focus rings, colour contrast, no colour-only status (icons + text), tables become stacked cards on small screens. Charts have text alternatives (tables). No third-party scripts or fonts.
 
@@ -278,7 +279,7 @@ Common: same-origin `/api`, JSON; cookie session; `X-CSRF-Token` required for `P
 - `GET /api/category-rules`, `DELETE /api/category-rules/{id}`
 
 ### 8.5 Export, privacy, audit
-- `GET /api/reconciliations/{id}/export?format=xlsx|pdf` → file stream
+- `GET /api/reconciliations/{id}/export?format=xlsx|pdf` → file stream — **omitted from v1 per user decision**
 - `GET /api/privacy/summary` → counts, documents + expiry, retention settings, subprocessors/region
 - `POST /api/privacy/delete-all` → deletes documents/transactions/runs/rules (keeps account + consent log) and returns counts
 - `DELETE /api/account {password}` → deletes everything incl. account/sessions
@@ -370,7 +371,7 @@ Using the provided November 2026 HDFC `.xls` (123 rows) and GPay PDF (125 txns, 
 All scenarios in §10 pass exact expectations; layout variations pass; property tests for money and balance chain pass; no engine output contains floats.
 
 ### 11.3 Product acceptance
-A user can complete J1 end-to-end on mobile viewport; suggested items require explicit decision; every group/open item/fee shows evidence; delete-all removes derived data; privacy receipt counts match DB; export contains evidence appendix.
+A user can complete J1 end-to-end on mobile viewport; suggested items require explicit decision; every group/open item/fee shows evidence; delete-all removes derived data; privacy receipt counts match DB.
 
 ---
 

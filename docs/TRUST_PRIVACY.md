@@ -107,7 +107,7 @@ It never claims more than the database contains; counts are queried, not hard-co
 
 ### 5.2 What we store (`GET /api/privacy/summary` + `/privacy` UI)
 - Live counts and lists: documents (kind, provider, period, account ••••, uploaded, expires), counts of import rows/transactions/runs/fees/category rules, session mode + expiry, consent versions, retention configuration, subprocessors + regions, and a button per action (delete document, delete all data, delete account).
-- Export of own data: category rules + reconciliation report; raw uploaded files are not retained and therefore cannot be exported (stated plainly).
+- Export of own data: **omitted from v1** per user decision; raw uploaded files are not retained and therefore cannot be exported (stated plainly).
 
 ### 5.3 Deletion semantics
 | Action | Effect |
@@ -140,7 +140,7 @@ Aligned to the Digital Personal Data Protection Act, 2023 (and rules in force at
 | Security safeguards | Controls in §7; TLS; provider at-rest encryption; owner scoping; upload hardening — **MVP** |
 | Breach intimation | Incident runbook §10: notify affected users and the Data Protection Board without delay as required — **process + template before launch** |
 | Grievance redressal | Named grievance contact (email) published in footer/privacy page; response within stated SLA — **before launch (open item)** |
-| Data principal rights | Access (what-we-store + audit + export), correction (row fix/category), erasure (delete all/account) — **MVP** |
+| Data principal rights | Access (what-we-store + audit), correction (row fix/category), erasure (delete all/account) — **MVP** (export of own data omitted from v1) |
 | Children’s data | Service restricted to 18+; consent wording affirms age — **MVP** (no age verification beyond affirmation) |
 | Data residency | MVP data with Render + Neon in Singapore; stated clearly. India-residency swap (Cloud Run Mumbai + Supabase Mumbai) available before launch if required — **documented, decision open** |
 | Sub-processors | Appendix §9; Render (hosting, SG), Neon (database, SG), GitHub (code/CI); no analytics/AI processors — **published list** |

@@ -24,7 +24,7 @@
 | 2 | Upload → preview → fix + Private Session + privacy features | **Complete** |
 | 3a | Reconciliation + fees + categories + review UI | **Implemented & synthetically verified** (real-sample local acceptance pending) |
 | 3b | PDF parsers: HDFC PDF + GPay PDF | **Complete** (local acceptance OK; real-sample result in MEMORY §2.9) |
-| 4 | Dashboard, export, trust pages, security review, deploy | Not started |
+| 4 | Dashboard, export, trust pages, security review, deploy | **In progress** (brand kit + DashboardView + trust pages deployed on Render/Neon; export omitted from v1 per user decision; env vars pending) |
 
 ---
 
@@ -193,15 +193,16 @@ OCR of scanned images, PhonePe/Paytm adapters, PDF layout changes beyond fixture
 **Goal:** public demo on free stack with trust surfaces and a signed-off security/privacy checklist. v1 ships as **Private Session only** — no accounts/login UI, no PDF export, no saved user rules UI, no audit UI, no scheduled purge (lazy purge only).
 
 ### Deliverables
-- [x] **Hisaab brand kit:** name swap across UI + docs, logo mark (ह / two-column H), Tailwind palette tokens (teal primary `#0F766E`, warm-paper background `#FAF8F4`, amber for review, red rare), 8–12px rounded corners, Inter/system sans, tabular-num money formatting (`₹1,23,456.00`).
-- [ ] Dashboard: Chart.js spend-by-category doughnut (muted palette: teal, slate-blue `#3B5B8C`, ochre `#C58A1B`, clay `#B5533C`, sage `#7FA38A`, grey `#94A3B8`), summary cards (matched/open/fee findings), **surface hidden bank charges** ("charges you may have missed" from F01–F11 fee findings), top categories/merchants, run metadata (ruleset/parser versions, window, docs); text alternatives.
-- [ ] Trust surfaces: `/privacy` notice (versioned — includes third-party counterparty notice + honest deletion-log text), `/trust` or `/security`, `/.well-known/security.txt`, footer contact/grievance email, claim copy checked against `TRUST_PRIVACY.md §11`; consent version bumped to match live notice.
-- [ ] Privacy centre completion: delete-all data (Private Session), consent/retention status; retention purge verified. Delete-account UI, audit log view, and export are **deferred from v1**.
-- [ ] Compliance/security: ASVS L1-subset self-review, friendly external review, dependency/secret scans, incident runbook filled with real contacts, subprocessor list live.
-- [ ] Deploy: Render Free (Singapore) + Neon Free (Singapore) via `render.yaml`; **app deployed to Render** (auto-deploy from `main`), Neon project `bold-wave-66298709` linked via `neon init`; **env vars (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `APP_SECRET`) pending in Render dashboard**; verify cold start, upload caps, 10 MB, 5k rows; pace bandwidth (5 GB/mo); set spend alerts.
+- [x] **Dashboard:** Chart.js spend-by-category doughnut (muted palette), summary cards (**Matched / Please check / Not matched / Bank charges**), **surface hidden bank charges** ("charges you may have missed" from F01–F11 fee findings), run metadata (ruleset/parser versions, window, docs); doughnut has a data-table alternative; run details in a collapsible `<details>` block.
+- [x] **Trust surfaces:** `/privacy` notice (versioned — third-party counterparty notice + honest deletion-log text), `/security`, `/terms`, `/.well-known/security.txt`, footer contact link (GitHub issues); claim copy checked against `TRUST_PRIVACY.md §11`; grievance email still pending (open item Q2 in MEMORY.md).
+- [x] **Privacy centre:** what we store (live counts: documents/rows/transactions, retention expiry), receipts, delete document, delete all, delete account (account UI deferred from v1 per scope lock).
+- [ ] Compliance/security: ASVS L1-subset self-review, friendly external review, dependency/secret scans, incident runbook filled with real contacts, subprocessor list live. (ASVS self-review doc exists; external review + real contacts blocked on Q2.)
+- [x] **Deploy:** Render Free (Singapore) + Neon Free (Singapore) via `render.yaml`; **app deployed to Render** (auto-deploy from `main`), Neon project `bold-wave-66298709` linked via `neon init`; **env vars (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `APP_SECRET`) pending in Render dashboard**; verify cold start, upload caps, 10 MB, 5k rows; pace bandwidth (5 GB/mo); set spend alerts.
 - [ ] CI/CD: main → Render auto-deploy; CI runs full gate; docs updated.
 - [ ] Demo package: synthetic-only demo files (NOT the real samples) for the landing "try sample"; walkthrough; screenshots with no real data.
 - [ ] Post-deploy verification checklist (health, private session, upload, reconcile, delete-all, headers, logs hygiene, Neon storage).
+
+**UI redesign (2026-12-27, Q10):** Navbar on all pages (session links: Upload/Matches/Dashboard/Categories/Privacy centre; public links: Privacy/Security/Terms; mobile hamburger; LogoMark home button); Footer on all pages ("Made by Raj Gv", Privacy, Security, Terms); new LandingPage (hero, PreviewCard, How it works, What you get, CTA, GitHub issues contact); self-contained UploadView (segmented statement-type control, drag & drop / browse, PDF password shown only for PDF files, consent label with privacy-notice link, one primary button "Upload and preview", provider always 'auto'); rewritten DashboardView (max four summary cards — Matched, Please check, Not matched, Bank charges; spend-by-category doughnut with data-table alternative; fee findings; run details in collapsible `<details>`); new TermsView (plain-language terms, version 2026-12-27) and inline SVG icon set. Trust pages (Privacy, Security, Terms) are reachable without a session. Export remains omitted from v1 (deferred). Smoke-tested headless (landing/upload/dashboard/reconcile/terms, mobile menu); screenshots recorded in the session log. **Testing with a new (not committed) HDFC + GPay sample pair to confirm generalization remains pending.**
 
 ### Exit criteria
 - Public URL reachable; full Private Session journey works end-to-end with synthetic demo files; deletion verified in DB and UI.
