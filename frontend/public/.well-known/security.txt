@@ -1,0 +1,7 @@
+Contact: mailto:security@hisaab.example
+Preferred-Languages: en
+Canonical: https://hisaab.example/.well-known/security.txt
+
+# Hisaab (हिसाब) security contact
+# v1 — Private Session only. No bug bounty programme.
+# Reports acknowledged within 72 hours.

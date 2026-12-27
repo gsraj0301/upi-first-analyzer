@@ -31,10 +31,10 @@ const REASON_LABELS: Record<string, string> = {
 }
 
 const STATUS_STYLES: Record<string, string> = {
-  auto: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  suggested: 'bg-amber-50 text-amber-800 border-amber-200',
-  accepted: 'bg-sky-50 text-sky-800 border-sky-200',
-  rejected: 'bg-rose-50 text-rose-800 border-rose-200',
+  auto: 'bg-hisaab-teal-tint text-hisaab-teal border-hisaab-border',
+  suggested: 'bg-hisaab-amber-bg text-hisaab-amber border-hisaab-border',
+  accepted: 'bg-hisaab-teal-tint text-hisaab-teal border-hisaab-border',
+  rejected: 'bg-hisaab-problem-bg text-hisaab-problem border-hisaab-border',
 }
 
 function formatPaise(paise: number) {
@@ -68,21 +68,21 @@ function GroupCard({
   onDecision: (group: MatchGroup, decision: 'accept' | 'reject') => void
   busy: boolean
 }) {
-  const statusClass = STATUS_STYLES[group.status] || 'bg-slate-100 text-slate-700 border-slate-200'
+  const statusClass = STATUS_STYLES[group.status] || 'bg-hisaab-paper text-hisaab-ink border-hisaab-border'
   const title = group.type === 'open' ? `${group.reason_code || 'O99'} · ${REASON_LABELS[group.reason_code || 'O99'] || group.type}` : group.type.replace(/_/g, ' ')
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-4" data-testid={`group-${group.type}`}>
+    <article className="rounded-xl border border-hisaab-border bg-white p-4" data-testid={`group-${group.type}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-bold capitalize">{title}</h3>
-          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-mono text-slate-600">
+          <span className="rounded-md bg-hisaab-paper px-2 py-0.5 text-xs font-mono text-hisaab-muted">
             {group.rule_id || '—'}
           </span>
           <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${statusClass}`}>
             Status: {group.status}
           </span>
           {group.score !== null && (
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+            <span className="rounded-md bg-hisaab-paper px-2 py-0.5 text-xs text-hisaab-muted">
               Score {group.score}
             </span>
           )}
@@ -91,16 +91,16 @@ function GroupCard({
           <span className="font-mono text-sm font-semibold">{tokenValue(group)}</span>
         )}
       </div>
-      <p className="mt-2 text-sm text-slate-700">{group.explanation}</p>
+      <p className="mt-2 text-sm text-hisaab-ink">{group.explanation}</p>
       <div className="mt-3 space-y-2">
         {group.members.map((member) => (
-          <div key={member.transaction_id} className="rounded-lg border border-slate-100 bg-slate-50 p-2.5 text-sm">
+          <div key={member.transaction_id} className="rounded-lg border border-hisaab-border bg-hisaab-paper p-2.5 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <span className="text-xs font-semibold uppercase tracking-wide text-hisaab-muted">
                 {member.side} · {member.role}
               </span>
               {member.txn && (
-                <span className={member.txn.direction === 'credit' ? 'font-semibold text-emerald-700' : 'font-semibold text-slate-900'}>
+                <span className={member.txn.direction === 'credit' ? 'font-semibold text-hisaab-teal' : 'font-semibold text-hisaab-ink'}>
                   {member.txn.direction === 'credit' ? '+' : '−'}
                   {formatPaise(member.txn.amount_paise)}
                 </span>
@@ -108,8 +108,8 @@ function GroupCard({
             </div>
             {member.txn ? (
               <>
-                <p className="mt-1 break-words text-slate-800">{member.txn.narration_raw}</p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 break-words text-hisaab-ink">{member.txn.narration_raw}</p>
+                <p className="mt-1 text-xs text-hisaab-muted">
                   {member.txn.txn_date || '—'} · {member.txn.channel}
                   {member.txn.counterparty ? ` · ${member.txn.counterparty}` : ''}
                   {member.txn.vpa ? ` · ${member.txn.vpa}` : ''}
@@ -117,7 +117,7 @@ function GroupCard({
                 </p>
               </>
             ) : (
-              <p className="mt-1 text-xs text-slate-500">{member.transaction_id}</p>
+              <p className="mt-1 text-xs text-hisaab-muted">{member.transaction_id}</p>
             )}
           </div>
         ))}
@@ -127,7 +127,7 @@ function GroupCard({
           type="button"
           aria-expanded={expanded}
           onClick={onToggle}
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          className="rounded-lg border border-hisaab-border px-3 py-1.5 text-xs font-semibold text-hisaab-ink hover:bg-hisaab-paper"
         >
           {expanded ? 'Hide evidence' : 'View evidence'}
         </button>
@@ -137,7 +137,7 @@ function GroupCard({
               type="button"
               disabled={busy}
               onClick={() => onDecision(group, 'accept')}
-              className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:bg-slate-400"
+              className="rounded-lg bg-hisaab-teal px-3 py-1.5 text-xs font-semibold text-white hover:bg-hisaab-teal-dark disabled:bg-slate-400"
             >
               Accept
             </button>
@@ -145,7 +145,7 @@ function GroupCard({
               type="button"
               disabled={busy}
               onClick={() => onDecision(group, 'reject')}
-              className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 disabled:bg-slate-100"
+              className="rounded-lg border border-hisaab-border bg-hisaab-problem-bg px-3 py-1.5 text-xs font-semibold text-hisaab-problem hover:bg-hisaab-problem-bg disabled:bg-slate-100"
             >
               Reject
             </button>
@@ -155,9 +155,9 @@ function GroupCard({
       {expanded && (
         <section
           aria-label="Evidence"
-          className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700"
+          className="mt-3 rounded-lg border border-hisaab-border bg-hisaab-paper p-3 text-xs text-hisaab-ink"
         >
-          <h4 className="mb-2 text-sm font-semibold text-slate-900">Evidence</h4>
+          <h4 className="mb-2 text-sm font-semibold text-hisaab-ink">Evidence</h4>
           <p className="mb-2">
             <span className="font-semibold">Rule:</span> {group.rule_id || '—'} (ruleset{' '}
             {group.rule_version || '—'}), status {group.status}
@@ -165,18 +165,18 @@ function GroupCard({
           </p>
           <div className="space-y-2">
             {group.evidence.map((item) => (
-              <div key={item.id} className="rounded-md border border-slate-200 bg-white p-2">
-                <p className="font-semibold text-slate-800">
+              <div key={item.id} className="rounded-md border border-hisaab-border bg-white p-2">
+                <p className="font-semibold text-hisaab-ink">
                   {item.side} source line{item.transaction_id ? ` · ${item.transaction_id.slice(0, 8)}…` : ''}
                 </p>
                 <p className="mt-1 break-words">{item.quote}</p>
-                <p className="mt-1 text-slate-600">{item.rule_explanation}</p>
+                <p className="mt-1 text-hisaab-muted">{item.rule_explanation}</p>
                 {Object.keys(item.calculation).length > 0 && (
                   <dl className="mt-1 grid grid-cols-1 gap-x-3 gap-y-0.5 sm:grid-cols-2">
                     {Object.entries(item.calculation).map(([key, value]) => (
                       <div key={key} className="flex justify-between gap-2">
-                        <dt className="text-slate-500">{key}</dt>
-                        <dd className="font-mono text-slate-800">{calcValue(key, value)}</dd>
+                         <dt className="text-hisaab-muted">{key}</dt>
+                        <dd className="font-mono text-hisaab-ink">{calcValue(key, value)}</dd>
                       </div>
                     ))}
                   </dl>
@@ -200,25 +200,25 @@ function tokenValue(group: MatchGroup): string | null {
 
 function FeeCard({ finding }: { finding: FeeFinding }) {
   return (
-    <article className="rounded-xl border border-slate-200 bg-white p-4" data-testid="fee-finding">
+    <article className="rounded-xl border border-hisaab-border bg-white p-4" data-testid="fee-finding">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="rounded-md bg-amber-50 px-2 py-0.5 text-xs font-mono text-amber-800">
+        <span className="rounded-md bg-hisaab-amber-bg px-2 py-0.5 text-xs font-mono text-hisaab-amber">
           {finding.rule_id || 'F'}
         </span>
         <h3 className="text-sm font-bold">{finding.fee_type.replace(/_/g, ' ')}</h3>
-        <span className="rounded-full border border-slate-200 bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700">
+        <span className="rounded-full border border-hisaab-border bg-hisaab-paper px-2 py-0.5 text-xs font-semibold text-hisaab-muted">
           Status: {finding.status}
         </span>
       </div>
-      <p className="mt-2 text-sm text-slate-800">
+      <p className="mt-2 text-sm text-hisaab-ink">
         Detected {formatPaise(finding.detected_amount_paise)}
         {finding.expected_gst_paise !== null
           ? ` · expected GST ${formatPaise(finding.expected_gst_paise)}`
           : ''}
       </p>
-      <p className="mt-1 text-sm text-slate-600">{finding.explanation}</p>
+      <p className="mt-1 text-sm text-hisaab-muted">{finding.explanation}</p>
       {finding.linked_transaction_id && (
-        <p className="mt-1 font-mono text-xs text-slate-500">
+        <p className="mt-1 font-mono text-xs text-hisaab-muted">
           Linked GST line: {finding.linked_transaction_id}
         </p>
       )}
@@ -412,26 +412,26 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <h2 className="text-xl font-bold mb-2">Reconcile bank and UPI</h2>
-      <p className="text-sm text-slate-600 mb-6">
+      <p className="text-sm text-hisaab-muted mb-6">
         Pick two confirmed documents. Every match and open item carries evidence and its rule ID.
       </p>
       {error && (
-        <div role="alert" className="rounded-lg bg-rose-50 p-3 mb-4 text-sm text-rose-800">
+        <div role="alert" className="rounded-lg bg-hisaab-problem-bg p-3 mb-4 text-sm text-hisaab-problem">
           {error}
         </div>
       )}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 mb-6">
+      <section className="rounded-xl border border-hisaab-border bg-white p-4 mb-6">
         <h3 className="text-sm font-semibold mb-3">New reconciliation</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="reconcile-bank" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="reconcile-bank" className="block text-sm font-medium text-hisaab-ink mb-1">
               Bank statement
             </label>
             <select
               id="reconcile-bank"
               value={effectiveBank}
               onChange={(event) => setSelectedBank(event.target.value)}
-              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="block w-full rounded-lg border border-hisaab-border bg-white px-3 py-2 text-sm"
             >
               {bankDocs.length === 0 && <option value="">No confirmed bank statement</option>}
               {bankDocs.map((doc) => (
@@ -442,14 +442,14 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
             </select>
           </div>
           <div>
-            <label htmlFor="reconcile-upi" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="reconcile-upi" className="block text-sm font-medium text-hisaab-ink mb-1">
               UPI report
             </label>
             <select
               id="reconcile-upi"
               value={effectiveUpi}
               onChange={(event) => setSelectedUpi(event.target.value)}
-              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="block w-full rounded-lg border border-hisaab-border bg-white px-3 py-2 text-sm"
             >
               {upiDocs.length === 0 && <option value="">No confirmed UPI report</option>}
               {upiDocs.map((doc) => (
@@ -462,7 +462,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
         </div>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <div>
-            <label htmlFor="reconcile-window" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="reconcile-window" className="block text-sm font-medium text-hisaab-ink mb-1">
               Match window (days, 0–7)
             </label>
             <input
@@ -472,7 +472,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
               max={7}
               value={windowDays}
               onChange={(event) => setWindowDays(event.target.value)}
-              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="block w-full rounded-lg border border-hisaab-border bg-white px-3 py-2 text-sm"
             />
           </div>
           <div className="flex items-end">
@@ -483,7 +483,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
               className={`w-full rounded-lg px-4 py-2 text-sm font-semibold transition ${
                 loading || !effectiveBank || !effectiveUpi
                   ? 'bg-slate-400 text-white cursor-not-allowed'
-                  : 'bg-slate-900 text-white hover:bg-slate-800'
+                  : 'bg-hisaab-teal text-white hover:bg-hisaab-teal-dark'
               }`}
             >
               {loading ? 'Running…' : 'Run reconciliation'}
@@ -492,7 +492,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
         </div>
         {runs.length > 0 && (
           <div className="mt-4">
-            <label htmlFor="run-history" className="block text-sm font-medium text-slate-700 mb-1">
+            <label htmlFor="run-history" className="block text-sm font-medium text-hisaab-ink mb-1">
               Run history
             </label>
             <select
@@ -501,7 +501,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
               onChange={(event) => {
                 if (event.target.value) void loadRun(event.target.value)
               }}
-              className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="block w-full rounded-lg border border-hisaab-border bg-white px-3 py-2 text-sm"
             >
               {runs.map((run) => (
                 <option key={run.id} value={run.id}>
@@ -516,29 +516,29 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
       {activeRun && (
         <>
           <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-xs text-slate-500">Auto matches</p>
+            <div className="rounded-xl border border-hisaab-border bg-white p-3">
+              <p className="text-xs text-hisaab-muted">Auto matches</p>
               <p className="text-xl font-bold">{stats?.auto_groups ?? 0}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-xs text-slate-500">Suggested</p>
-              <p className="text-xl font-bold text-amber-700">{stats?.suggested_groups ?? 0}</p>
+            <div className="rounded-xl border border-hisaab-border bg-white p-3">
+              <p className="text-xs text-hisaab-muted">Suggested</p>
+              <p className="text-xl font-bold text-hisaab-amber">{stats?.suggested_groups ?? 0}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-xs text-slate-500">Open items</p>
-              <p className="text-xl font-bold text-rose-700">{stats?.open_count ?? 0}</p>
+            <div className="rounded-xl border border-hisaab-border bg-white p-3">
+              <p className="text-xs text-hisaab-muted">Open items</p>
+              <p className="text-xl font-bold text-hisaab-problem">{stats?.open_count ?? 0}</p>
             </div>
-            <div className="rounded-xl border border-slate-200 bg-white p-3">
-              <p className="text-xs text-slate-500">Fee findings</p>
+            <div className="rounded-xl border border-hisaab-border bg-white p-3">
+              <p className="text-xs text-hisaab-muted">Fee findings</p>
               <p className="text-xl font-bold">{activeRun.fee_findings.length}</p>
             </div>
           </div>
-          <div className="mb-4 rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-600">
+          <div className="mb-4 rounded-xl border border-hisaab-border bg-white p-3 text-xs text-hisaab-muted">
             Run {activeRun.id.slice(0, 8)}… · window {activeRun.window_days} day(s) · refund window{' '}
             {activeRun.refund_window_days} day(s) · ruleset {activeRun.ruleset_version} · accepted{' '}
             {Number(stats?.accepted_groups ?? 0)} · rejected {Number(stats?.rejected_groups ?? 0)}
             {warnings.map((warning) => (
-              <p key={warning} className="mt-2 rounded-lg bg-amber-50 p-2 text-amber-800">
+              <p key={warning} className="mt-2 rounded-lg bg-hisaab-amber-bg p-2 text-hisaab-amber">
                 {warning}
               </p>
             ))}
@@ -564,8 +564,8 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
                 }}
                 className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
                   tab === key
-                    ? 'bg-slate-900 text-white'
-                    : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    ? 'bg-hisaab-teal text-white'
+                    : 'border border-hisaab-border bg-white text-hisaab-ink hover:bg-hisaab-paper'
                 }`}
               >
                 {label}
@@ -579,7 +579,8 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
                 type="button"
                 onClick={() => setReasonFilter('')}
                 className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  reasonFilter === '' ? 'bg-slate-900 text-white' : 'border border-slate-300 bg-white text-slate-700'
+                  reasonFilter === ''                   ? 'bg-hisaab-teal text-white'
+                  : 'border border-hisaab-border bg-white text-hisaab-ink'
                 }`}
               >
                 All ({openGroups.length})
@@ -591,8 +592,8 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
                   onClick={() => setReasonFilter(reason)}
                   className={`rounded-full px-3 py-1 text-xs font-semibold ${
                     reasonFilter === reason
-                      ? 'bg-slate-900 text-white'
-                      : 'border border-slate-300 bg-white text-slate-700'
+                  ? 'bg-hisaab-teal text-white'
+                  : 'border border-hisaab-border bg-white text-hisaab-ink'
                   }`}
                 >
                   {reason} · {REASON_LABELS[reason] || 'Open item'} ({stats?.open_by_reason?.[reason] ?? openGroups.filter((group) => (group.reason_code || 'O99') === reason).length})
@@ -604,7 +605,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
           {tab === 'fees' ? (
             <div className="space-y-3">
               {activeRun.fee_findings.length === 0 ? (
-                <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
+                <p className="rounded-xl border border-hisaab-border bg-white p-4 text-sm text-hisaab-muted">
                   No fee findings in this run.
                 </p>
               ) : (
@@ -614,7 +615,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
               )}
             </div>
           ) : visibleGroups.length === 0 ? (
-            <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
+            <p className="rounded-xl border border-hisaab-border bg-white p-4 text-sm text-hisaab-muted">
               No groups in this view.
             </p>
           ) : (
@@ -635,7 +636,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
       )}
 
       {!activeRun && !loading && (
-        <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
+        <p className="rounded-xl border border-hisaab-border bg-white p-4 text-sm text-hisaab-muted">
           No reconciliation run yet. Upload and confirm both documents, then run reconciliation.
         </p>
       )}

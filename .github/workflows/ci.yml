@@ -24,6 +24,8 @@ jobs:
         run: mypy app/analysis
       - name: Pytest
         run: pytest
+      - name: pip-audit (dependency scan)
+        run: pip install pip-audit && pip-audit
       - name: Synth scenario registry
         working-directory: .
         run: python -m tools.synth.cli --list
@@ -47,3 +49,13 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+      - run: npm audit --audit-level=high
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret scan (gitleaks)
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITLEAKS_LICENSE_KEY: ${{ secrets.GITLEAKS_LICENSE_KEY }}
