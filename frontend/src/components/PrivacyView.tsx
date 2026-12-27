@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 import { privacySummary, type PrivacySummary } from '../lib/api'
 
-export default function PrivacyView({ csrf }: { csrf: string }) {
+type PrivacyViewProps = {
+  csrf: string
+  onBack: () => void
+}
+
+export default function PrivacyView({ csrf, onBack }: PrivacyViewProps) {
   const [privacy, setPrivacy] = useState<PrivacySummary | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
+    if (!csrf) return
     setLoading(true)
     setError(null)
     try {
@@ -21,7 +27,7 @@ export default function PrivacyView({ csrf }: { csrf: string }) {
 
   useEffect(() => {
     void load()
-  }, [csrf])
+  }, [load])
 
   const consentVersion = privacy?.consent.policy_version || '2026-12-27'
 
@@ -30,10 +36,10 @@ export default function PrivacyView({ csrf }: { csrf: string }) {
       <nav className="mb-6">
         <button
           type="button"
-          onClick={() => {}}
-          className="text-sm text-hisaab-teal hover:underline"
+          onClick={onBack}
+          className="rounded-control text-sm font-semibold text-hisaab-teal-dark transition-colors duration-150 hover:underline"
         >
-          ← Back to Privacy centre
+          ← Back
         </button>
       </nav>
 

@@ -1,13 +1,17 @@
-export default function SecurityView() {
+type SecurityViewProps = {
+  onBack: () => void
+}
+
+export default function SecurityView({ onBack }: SecurityViewProps) {
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <nav className="mb-6">
         <button
           type="button"
-          onClick={() => {}}
-          className="text-sm text-hisaab-teal hover:underline"
+          onClick={onBack}
+          className="rounded-control text-sm font-semibold text-hisaab-teal-dark transition-colors duration-150 hover:underline"
         >
-          ← Back to Privacy centre
+          ← Back
         </button>
       </nav>
 

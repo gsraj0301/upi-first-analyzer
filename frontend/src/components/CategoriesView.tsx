@@ -90,7 +90,7 @@ function TransactionCard({
             </span>
           )}
         </div>
-        <span className={txn.direction === 'credit' ? 'font-semibold text-hisaab-teal' : 'font-semibold text-hisaab-ink'}>
+        <span className={`tabular-nums ${txn.direction === 'credit' ? 'font-semibold text-hisaab-teal' : 'font-semibold text-hisaab-ink'}`}>
           {txn.direction === 'credit' ? '+' : '−'}
           {formatPaise(txn.amount_paise)}
         </span>
@@ -293,8 +293,8 @@ export default function CategoriesView({ csrf }: { csrf: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <h2 className="text-xl font-bold mb-2">Categories</h2>
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-bold tracking-tight mb-2">Categories</h1>
       <p className="text-sm text-hisaab-muted mb-6">
         Change a transaction category, save a rule for next time, or manage your rules.
       </p>

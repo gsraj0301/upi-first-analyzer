@@ -88,7 +88,7 @@ function GroupCard({
           )}
         </div>
         {tokenValue(group) !== null && (
-          <span className="font-mono text-sm font-semibold">{tokenValue(group)}</span>
+          <span className="font-mono text-sm font-semibold tabular-nums">{tokenValue(group)}</span>
         )}
       </div>
       <p className="mt-2 text-sm text-hisaab-ink">{group.explanation}</p>
@@ -100,7 +100,7 @@ function GroupCard({
                 {member.side} · {member.role}
               </span>
               {member.txn && (
-                <span className={member.txn.direction === 'credit' ? 'font-semibold text-hisaab-teal' : 'font-semibold text-hisaab-ink'}>
+                <span className={`tabular-nums ${member.txn.direction === 'credit' ? 'font-semibold text-hisaab-teal' : 'font-semibold text-hisaab-ink'}`}>
                   {member.txn.direction === 'credit' ? '+' : '−'}
                   {formatPaise(member.txn.amount_paise)}
                 </span>
@@ -210,7 +210,7 @@ function FeeCard({ finding }: { finding: FeeFinding }) {
           Status: {finding.status}
         </span>
       </div>
-      <p className="mt-2 text-sm text-hisaab-ink">
+      <p className="mt-2 text-sm tabular-nums text-hisaab-ink">
         Detected {formatPaise(finding.detected_amount_paise)}
         {finding.expected_gst_paise !== null
           ? ` · expected GST ${formatPaise(finding.expected_gst_paise)}`
@@ -410,8 +410,8 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
   const warnings = Array.isArray(stats?.warnings) ? (stats?.warnings as string[]) : []
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <h2 className="text-xl font-bold mb-2">Reconcile bank and UPI</h2>
+    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
+      <h1 className="text-2xl font-bold tracking-tight mb-2">Reconcile bank and UPI</h1>
       <p className="text-sm text-hisaab-muted mb-6">
         Pick two confirmed documents. Every match and open item carries evidence and its rule ID.
       </p>

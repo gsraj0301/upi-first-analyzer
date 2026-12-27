@@ -29,6 +29,17 @@ export default {
           },
         },
       },
+      borderRadius: {
+        card: '12px',
+        control: '8px',
+      },
+      fontFamily: {
+        sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+      },
+      boxShadow: {
+        card: '0 1px 2px rgba(15, 23, 42, 0.06)',
+        lift: '0 4px 16px rgba(15, 23, 42, 0.08)',
+      },
     },
   },
   plugins: [],

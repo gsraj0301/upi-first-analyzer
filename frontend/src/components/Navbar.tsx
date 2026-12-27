@@ -1,167 +1,131 @@
 import { useState } from 'react'
+import { CloseIcon, LogoMark, MenuIcon } from './Icons'
+
+type NavItem = { view: string; label: string }
 
 type NavbarProps = {
-  session: { mode: string; expires_at: string | null; csrf_token: string } | null
+  session: { mode: string; expires_at: string | null } | null
+  currentView: string
+  onNavigate: (view: string) => void
   onStartPrivate: () => void
   onLogout: () => void
-  onView: (view: string) => void
-  currentView: string
 }
 
-export default function Navbar({
-  session,
-  onStartPrivate,
-  onLogout,
-  onView,
-  currentView,
-}: NavbarProps) {
+const SESSION_LINKS: NavItem[] = [
+  { view: 'upload', label: 'Upload' },
+  { view: 'reconcile', label: 'Matches' },
+  { view: 'dashboard', label: 'Dashboard' },
+  { view: 'categories', label: 'Categories' },
+  { view: 'privacy', label: 'Privacy centre' },
+]
+
+const PUBLIC_LINKS: NavItem[] = [
+  { view: 'privacy-notice', label: 'Privacy' },
+  { view: 'security', label: 'Security' },
+  { view: 'terms', label: 'Terms' },
+]
+
+export default function Navbar({ session, currentView, onNavigate, onStartPrivate, onLogout }: NavbarProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const links = session ? SESSION_LINKS : PUBLIC_LINKS
 
-  const navLinks = [
-    { href: 'landing', label: 'Home' },
-    { href: 'upload', label: 'Upload' },
-    { href: 'dashboard', label: 'Dashboard' },
-  ]
-
-  const siteLinks = [
-    { href: 'privacy-notice', label: 'Privacy' },
-    { href: 'security', label: 'Security' },
-    { href: 'terms', label: 'Terms' },
-  ]
+  const go = (view: string) => {
+    onNavigate(view)
+    setMenuOpen(false)
+  }
 
   return (
-    <header className="sticky top-0 z-20 bg-hisaab-paper/95 backdrop-blur border-b border-hisaab-border">
-      <div className="mx-auto max-w-3xl px-4 py-3">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-hisaab-teal"></span>
-            <span className="font-bold text-hisaab-ink tracking-tight text-lg">
-              Hisaab
-            </span>
-          </div>
+    <header className="sticky top-0 z-20 border-b border-hisaab-border bg-hisaab-paper/90 backdrop-blur">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <button
+          type="button"
+          onClick={() => go(session ? 'dashboard' : 'landing')}
+          className="flex items-center gap-2 rounded-control"
+          aria-label="Hisaab — home"
+        >
+          <span className="flex h-8 w-8 items-center justify-center rounded-control bg-hisaab-teal text-white">
+            <LogoMark className="h-5 w-5" checkColor="#115E59" />
+          </span>
+          <span className="text-lg font-bold tracking-tight text-hisaab-ink">Hisaab</span>
+        </button>
 
-          <nav className="hidden sm:flex items-center gap-6 text-sm font-medium">
-            {navLinks.map((link) => (
+        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+          {links.map((link) => (
+            <button
+              key={link.view}
+              type="button"
+              onClick={() => go(link.view)}
+              aria-current={currentView === link.view ? 'page' : undefined}
+              className={`rounded-control px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                currentView === link.view
+                  ? 'bg-hisaab-teal-tint text-hisaab-teal-dark'
+                  : 'text-hisaab-muted hover:bg-hisaab-teal-tint/60 hover:text-hisaab-teal-dark'
+              }`}
+            >
+              {link.label}
+            </button>
+          ))}
+        </nav>
+
+        <div className="flex items-center gap-2">
+          {session ? (
+            <>
+              <span className="hidden items-center gap-1.5 rounded-full bg-hisaab-teal-tint px-2.5 py-1 text-[11px] font-semibold text-hisaab-teal-dark sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-hisaab-teal" aria-hidden="true" />
+                Private session
+              </span>
               <button
-                key={link.href}
                 type="button"
-                onClick={() => onView(link.href)}
-                className={`rounded-lg px-3 py-1.5 text-sm font-medium transition ${
-                  currentView === link.href
-                    ? 'bg-hisaab-teal text-white'
-                    : 'text-hisaab-muted hover:text-hisaab-teal hover:bg-hisaab-teal-tint'
-                }`}
+                onClick={onLogout}
+                className="rounded-control border border-hisaab-border px-3 py-1.5 text-sm font-semibold text-hisaab-muted transition-colors duration-150 hover:border-hisaab-problem/40 hover:text-hisaab-problem"
               >
-                {link.label}
+                End
               </button>
-            ))}
-            {siteLinks.map((link) => (
-              <a
-                key={link.href}
-                href={`/${link.href}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-lg px-3 py-1.5 text-sm font-medium transition text-hisaab-muted hover:text-hisaab-teal hover:bg-hisaab-teal-tint"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={onStartPrivate}
+              className="rounded-control bg-hisaab-teal px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-hisaab-teal-dark"
+            >
+              <span className="hidden sm:inline">Start private session</span>
+              <span className="sm:hidden">Start</span>
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setMenuOpen((open) => !open)}
+            className="rounded-control p-2 text-hisaab-ink transition-colors duration-150 hover:bg-hisaab-teal-tint md:hidden"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
+          >
+            {menuOpen ? <CloseIcon className="h-5 w-5" /> : <MenuIcon className="h-5 w-5" />}
+          </button>
+        </div>
+      </div>
 
-          <div className="flex items-center gap-2">
-            {session ? (
-              <div className="flex items-center gap-2 text-xs text-hisaab-muted">
-                <span className="rounded-full bg-hisaab-teal-tint px-2 py-0.5 text-hisaab-teal text-[10px] font-semibold">
-                  Private Session
-                </span>
+      {menuOpen && (
+        <nav className="border-t border-hisaab-border bg-hisaab-paper px-4 pb-4 pt-2 md:hidden" aria-label="Mobile">
+          <ul className="flex flex-col gap-1">
+            {links.map((link) => (
+              <li key={link.view}>
                 <button
                   type="button"
-                  onClick={onLogout}
-                  className="rounded-lg border border-hisaab-border px-3 py-1.5 text-sm font-semibold text-hisaab-problem hover:bg-hisaab-problem-bg"
+                  onClick={() => go(link.view)}
+                  aria-current={currentView === link.view ? 'page' : undefined}
+                  className={`w-full rounded-control px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150 ${
+                    currentView === link.view
+                      ? 'bg-hisaab-teal-tint text-hisaab-teal-dark'
+                      : 'text-hisaab-muted hover:bg-hisaab-teal-tint/60'
+                  }`}
                 >
-                  End session
+                  {link.label}
                 </button>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={onStartPrivate}
-                className="rounded-lg bg-hisaab-teal px-3 py-1.5 text-sm font-semibold text-white hover:bg-hisaab-teal-dark"
-              >
-                Start private
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setMenuOpen(!menuOpen)
-              }}
-              className="sm:hidden rounded-lg p-1.5 text-hisaab-ink hover:bg-hisaab-teal-tint"
-              aria-label="Menu"
-              aria-expanded={menuOpen}
-            >
-              <svg
-                className="w-5 h-5"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        {menuOpen && (
-          <div className="mt-3 flex flex-col gap-2 sm:hidden border-t border-hisaab-border pt-3">
-            {navLinks.map((link) => (
-              <button
-                key={link.href}
-                type="button"
-                onClick={() => {
-                  onView(link.href)
-                  setMenuOpen(false)
-                }}
-                className={`w-full text-left rounded-lg px-3 py-2 text-sm font-medium transition ${
-                  currentView === link.href
-                    ? 'bg-hisaab-teal text-white'
-                    : 'text-hisaab-muted hover:text-hisaab-teal hover:bg-hisaab-teal-tint'
-                }`}
-              >
-                {link.label}
-              </button>
+              </li>
             ))}
-            <div className="h-px bg-hisaab-border my-2"></div>
-            {siteLinks.map((link) => (
-              <a
-                key={link.href}
-                href={`/${link.href}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full text-left rounded-lg px-3 py-2 text-sm font-medium text-hisaab-muted hover:text-hisaab-teal hover:bg-hisaab-teal-tint"
-              >
-                {link.label}
-              </a>
-            ))}
-            <div className="h-px bg-hisaab-border my-2"></div>
-            <button
-              type="button"
-              onClick={() => {
-                onStartPrivate()
-                setMenuOpen(false)
-              }}
-              className="w-full text-left rounded-lg px-3 py-2 text-sm font-semibold text-white bg-hisaab-teal hover:bg-hisaab-teal-dark"
-            >
-              Start private session
-            </button>
-          </div>
-        )}
-      </div>
+          </ul>
+        </nav>
+      )}
     </header>
   )
 }
