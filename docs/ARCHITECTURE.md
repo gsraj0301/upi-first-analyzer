@@ -142,9 +142,9 @@ POST /api/reconciliations {bank_document_id, upi_document_id, window_days?}
 First visit → POST /api/session/private → owner(kind=private, expires_at=now+24h) + session cookie
   ├─ upload/analyze/review all work normally under owner_id
   ├─ lazy purge: any API request first deletes owners where kind=private and expires_at < now
-  └─ optional: POST /api/auth/register with the same cookie → upgrades owner to account
-       (user row attached, expires_at cleared, data kept), or creates a fresh account owner
-Account login → owner(kind=account) + session cookie; data retained per retention policy (default 30 days per document unless user deletes)
+   └─ optional: POST /api/auth/register with the same cookie → upgrades owner to account **(deferred from v1 UI; Private Session only in v1)**
+        (user row attached, expires_at cleared, data kept), or creates a fresh account owner
+Account login → owner(kind=account) + session cookie **(deferred from v1 UI)**; data retained per retention policy (default 30 days per document unless user deletes)
 ```
 
 ### 5.5 Export
@@ -317,7 +317,7 @@ Cloud Run (`asia-south1`, Mumbai) running the same image + Supabase Free Mumbai 
 - **Timeouts:** processing runs inside the request with a hard per-file parse budget (e.g., 20 s target); if exceeded, return a clear error with no partial persistence (transaction rollback).
 - **Malformed input:** file-level failure → `422` with plain-language reason; row-level failure → row flagged with issue, rest of file preserved. Parser never crashes the request on one bad row.
 - **Idempotency:** uploading the same file twice in the same owner creates a new document (same `file_hmac` is surfaced as a warning, not blocked, so users can re-upload after fixing).
-- **Purge jobs:** lazy purge on each API request (private sessions expired, documents past retention, orphan sessions). No cron dependency; a Phase 4 scheduled GitHub Action/Neon SQL job may call purge for hygiene.
+- **Purge jobs:** lazy purge on each API request (private sessions expired, documents past retention, orphan sessions). **No scheduled cron in v1** — expiry is request-triggered only, so "auto-deleted in 24 h" is not claimed until a scheduler exists; a Phase 4 scheduled GitHub Action/Neon SQL job may call purge for hygiene.
 
 ---
 

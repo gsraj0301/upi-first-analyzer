@@ -1,6 +1,6 @@
 # MEMORY — Conversation Context & Decision Log
 
-**Project:** UPI-First Finance Analyzer (working title)
+**Project:** Hisaab (हिसाब) — UPI-first statement reconciliation
 **Maintained for:** future sessions / any collaborator or agent picking this up
 **Started:** 2026-12-26
 **Privacy note:** this file contains **no PII** from real statements (no account numbers beyond masked last-4, no names, emails, phone numbers, URNs or full refs). Real sample files live only in gitignored `sample/` on the owner's machine.
@@ -202,7 +202,7 @@ User placed `sample/` containing a real masked HDFC `.xls` statement (Nov 2026) 
 ## 6. Glossary (quick)
 
 - **Owner**: tenancy principal; `kind=private` (TTL) or `kind=account`.
-- **Private Session**: no-signup default mode; data expires in 24 h.
+- **Private Session**: no-signup default mode; data has a 24 h TTL and is purged lazily on API requests (no scheduled cron in v1 — expiry is not guaranteed auto-deletion until a scheduler is added).
 - **RRN**: 12-digit UPI reference; primary exact-match key; `ref_quality=full` required for M1.
 - **Linked-account hint**: GPay bank/card line (`Paid by HDFC Bank 7679`, etc.) → `linked_account_hint`; drives O03 (other linked account/card).
 - **Match group**: output unit `{type: exact|fee_adjusted|refund|likely|batch|open, status: auto|suggested|accepted|rejected, rule_id, reason_code?, evidence[]}`.
@@ -216,7 +216,7 @@ User placed `sample/` containing a real masked HDFC `.xls` statement (Nov 2026) 
 
 | # | Item | Owner | Status |
 |---|---|---|---|
-| Q1 | Final product name, domain, pricing | User | Open (working title in use) |
+| Q1 | Product name | User | Locked — **Hisaab** (हिसाब). Name drives the ledger-like design: teal primary, warm-paper background, red-is-rare, privacy receipt visible, no neon/padlock clichés. See `PHASE.md` / design notes for the locked palette. |
 | Q2 | Legal entity / real identity + grievance officer email + security contact | User | Open — required before public launch |
 | Q3 | Residency: stay Singapore free stack or switch to India stack before external users | User | Open — free stack OK for personal/sample testing with disclosure |
 | Q4 | Second sample(s): another HDFC month with fees/charges or refunds, HDFC PDF statement | User | Optional, would strengthen Phase 3b fixtures |
@@ -268,7 +268,8 @@ docker build -t upi-analyzer .
 - **2026-12-27 (Phase 2 closure)** — Fixed gaps: added two-owner isolation test, strengthened raw-file/temp-spool test, `force=true` clears referencing runs, added HTML/CSS lint, fixed consent checkbox + Privacy-centre stale-state bugs, added disabled PDF password field, ran mobile-viewport Chromium E2E (`BROWSER_E2E_OK`). Gates: ruff clean; mypy analysis clean; **237 pytest passed**; frontend lint/typecheck/build clean. **Phase 2 complete.**
 - **2026-12-27 (Phase 3a implementation)** — Implemented matching/open-items/fees/categories engine, Phase 3a migration + models, reconciliation/category APIs and UI; added golden/API/unit tests and fixed `FeeFinding.sort_order`, run stats initialization, M4/M5 edge behavior, synthetic fee-adjusted fixture arithmetic, and Phase 2 migration-table test. Final gates: ruff/mypy clean, **279 pytest passed**, fresh Alembic upgrade, frontend typecheck/lint/build clean, synthetic mobile E2E `BROWSER_E2E_PHASE3A_OK` and Phase 2 regression `BROWSER_E2E_OK`. Real-sample local acceptance pending; docs synced.
 - **2026-12-27 (Phase 3b)** — GPay + HDFC PDF adapters (`gpay_pdf@1`/`hdfc_pdf@1`), PDF password max-2-attempts rate limiting, frontend PDF upload/password UI, synthetic PDF fixtures + 21 new tests; fixed two real-sample parser bugs (GPay digits-in-name amount theft; HDFC UTR-token shadowing the RRN). Final gates: **309 pytest passed**, ruff/mypy clean, frontend typecheck/lint/build clean, E2E `BROWSER_E2E_PHASE3B_OK`/`BROWSER_E2E_PHASE3A_OK`/`BROWSER_E2E_OK` green, real-sample local acceptance `LOCAL_ACCEPTANCE_OK` (M1 = 112, open = 24, fees = 0 per SPEC §11.1). SPEC §11.1 masked-copy M5 premise corrected (refs are full in this copy). **Phase 3b complete.**
-- Next: Phase 4 — dashboard, export, trust pages, security review, deploy.
+- **v1 scope locked (2026-12-27):** Private Session only — no accounts/login UI in v1 (auth code exists but is not exposed), no PDF export, no saved user rules UI, no audit UI, no scheduled purge cron (lazy purge only; 24 h claim softened), no delete-account button (delete-all remains for Private Session). Hidden bank charges (F01–F11 fee findings) surface in the dashboard as "charges you may have missed." Third-party counterparty data notice added to privacy text (names/UPI IDs of non-consenting individuals stored from your statements; retained for your session TTL). Deletion-log policy (SPEC §9.4) recorded but deferred: on delete, remove all financial content; keep only a content-free "account deleted on this date" minimal log; purge it after 12 months.
+- Next: Phase 4 — Hisaab brand kit, dashboard (fee findings + spend-by-category), privacy notice rewrite (third-party + honest deletion text), trust pages, security baseline, deploy (Render Free + Neon Free).
 
 ---
 
@@ -281,3 +282,5 @@ docker build -t upi-analyzer .
 | 2026-12-26 | Phase 2 implemented end-to-end (models/migration, auth, upload, row fix/confirm, privacy, security, frontend, tests, docs) |
 | 2026-12-27 | Phase 2 closure: isolation/raw-file/force-delete tests, HTML/CSS lint, frontend bug fixes, browser E2E, docs status updated; Phase 2 marked complete and Phase 3a queued |
 | 2026-12-27 | Phase 3a implementation: engine/API/UI/tests, migration, synthetic E2E; docs synced with rule/API/schema clarifications; local acceptance and final full gates pending |
+| 2026-12-27 | Phase 3b: GPay + HDFC PDF adapters, password path, synthetic PDF fixtures + 21 tests; real-sample acceptance OK (M1=112, open=24, fees=0); two parser bugs fixed (GPay digits-in-name amount theft; HDFC UTR-token shadowing RRN) |
+| 2026-12-27 | v1 scope locked: Hisaab name + design palette locked; Private Session only (no accounts/login UI, no PDF export, no saved rules UI, no audit UI); Option B purge (lazy only, no scheduled cron, softened 24h claim); third-party counterparty notice added; deletion-log policy recorded (SPEC §9.4); hidden charges surface on dashboard; docs (TRUST_PRIVACY, SPEC, PHASE, ARCHITECTURE, MEMORY) synced |

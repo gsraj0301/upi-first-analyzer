@@ -188,25 +188,26 @@ OCR of scanned images, PhonePe/Paytm adapters, PDF layout changes beyond fixture
 
 ---
 
-## Phase 4 — Dashboard, export, trust pages, security review, deploy (~1–1.5 weeks)
+## Phase 4 — Dashboard, trust pages, security review, deploy (~1–1.5 weeks)
 
-**Goal:** public demo on free stack with trust surfaces, exports, and a signed-off security/privacy checklist.
+**Goal:** public demo on free stack with trust surfaces and a signed-off security/privacy checklist. v1 ships as **Private Session only** — no accounts/login UI, no PDF export, no saved user rules UI, no audit UI, no scheduled purge (lazy purge only).
 
 ### Deliverables
-- [ ] Dashboard: Chart.js spend-by-category doughnut, fee trend (if multi-period), summary cards, top categories/merchants; run metadata (ruleset/parser versions, window, docs); text alternatives.
-- [ ] Exports: XLSX (Summary, Match Groups, Open Items, Fees, Transactions, Evidence) + PDF report (summary, groups, evidence appendix, methodology, privacy note); generated from stored run data only.
-- [ ] Trust surfaces: `/privacy` notice (versioned), `/trust` or `/security`, `/.well-known/security.txt`, footer contact/grievance email, claim copy checked against `TRUST_PRIVACY.md §11`; consent version bumped to match live notice.
-- [ ] Privacy centre completion: export data, delete account (password confirm), audit log view, consent/retention status; retention purge verified.
+- [x] **Hisaab brand kit:** name swap across UI + docs, logo mark (ह / two-column H), Tailwind palette tokens (teal primary `#0F766E`, warm-paper background `#FAF8F4`, amber for review, red rare), 8–12px rounded corners, Inter/system sans, tabular-num money formatting (`₹1,23,456.00`).
+- [ ] Dashboard: Chart.js spend-by-category doughnut (muted palette: teal, slate-blue `#3B5B8C`, ochre `#C58A1B`, clay `#B5533C`, sage `#7FA38A`, grey `#94A3B8`), summary cards (matched/open/fee findings), **surface hidden bank charges** ("charges you may have missed" from F01–F11 fee findings), top categories/merchants, run metadata (ruleset/parser versions, window, docs); text alternatives.
+- [ ] Trust surfaces: `/privacy` notice (versioned — includes third-party counterparty notice + honest deletion-log text), `/trust` or `/security`, `/.well-known/security.txt`, footer contact/grievance email, claim copy checked against `TRUST_PRIVACY.md §11`; consent version bumped to match live notice.
+- [ ] Privacy centre completion: delete-all data (Private Session), consent/retention status; retention purge verified. Delete-account UI, audit log view, and export are **deferred from v1**.
 - [ ] Compliance/security: ASVS L1-subset self-review, friendly external review, dependency/secret scans, incident runbook filled with real contacts, subprocessor list live.
 - [ ] Deploy: Render Free (Singapore) + Neon Free (Singapore) via `render.yaml`; secrets in Render env; migrations on deploy; verify cold start, upload caps, 10 MB, 5k rows; pace bandwidth (5 GB/mo); set spend alerts.
 - [ ] CI/CD: main → Render auto-deploy; CI runs full gate; docs updated.
 - [ ] Demo package: synthetic-only demo files (NOT the real samples) for the landing "try sample"; walkthrough; screenshots with no real data.
-- [ ] Post-deploy verification checklist (health, private session, upload, reconcile, export, delete, headers, logs hygiene, Neon storage).
+- [ ] Post-deploy verification checklist (health, private session, upload, reconcile, delete-all, headers, logs hygiene, Neon storage).
 
 ### Exit criteria
-- Public URL reachable; full Private Session journey works end-to-end with synthetic demo files; export files open; deletion verified in DB and UI.
+- Public URL reachable; full Private Session journey works end-to-end with synthetic demo files; deletion verified in DB and UI.
 - Pre-launch checklist in `TRUST_PRIVACY.md §12` signed off; `RULES.md`/`SPEC.md`/`MEMORY.md` updated.
-- No real statement data in public demo, repo, logs, exports shared externally.
+- No real statement data in public demo, repo, logs, or shared screenshots.
+- Privacy claim is literal: no "auto-deleted in 24 h" promise without a scheduler; third-party counterparty disclosure present.
 
 ---
 
@@ -234,7 +235,7 @@ CI (`.github/workflows/ci.yml`) runs backend lint/tests/synth and frontend lint/
 1. Real files stay in `sample/` (gitignored): HDFC `.xls` (masked copy + unmasked original) and GPay PDF.
 2. Run locally through the upload → preview → confirm → reconcile flow; never paste or commit contents.
 3. Unmasked HDFC expectation: 112 `exact` groups (M1), all same-day/exact-amount; open items: 2 bank-only UPI DR (O10), 1 bank-only UPI CR (O10), 8 non-UPI bank rows (O05), 13 external GPay rows (O03); fees: 0; balance chain: 0 mismatches.
-4. Masked HDFC copy expectation: same 112 pairs as `likely` (M5 fallback), no M1 (refs masked).
+4. Masked HDFC copy expectation: same 112 pairs match via `exact` (M1) — the shared copy keeps full 12-digit RRNs on both sides (only VPAs/narration masked). M5 would apply only if bank refs themselves were masked. Record actual counts + deviations in `MEMORY.md`.
 5. Record counts + any deviations in `MEMORY.md`; fix parser/rules if a deviation is a bug; if sample reality differs from docs, update docs + `RULES.md` (version bump if rules change).
 6. Do not add real data to `backend/tests/fixtures/`; only synthetic/anonymized fixtures live in CI.
 

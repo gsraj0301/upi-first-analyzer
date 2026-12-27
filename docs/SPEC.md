@@ -41,7 +41,7 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 | UPI document | Uploaded UPI app statement (GPay PDF; later others) |
 | Normalized transaction | Canonical row (fields in §5) from either side |
 | Owner | Tenancy principal: a Private Session principal (`kind=private`) or an account principal (`kind=account`) |
-| Private Session | No-signup mode; data auto-purges after TTL (default 24h) |
+| Private Session | No-signup mode; data has a 24 h TTL and is purged lazily on API requests (no scheduled cron in v1 — expiry is not guaranteed auto-deletion until a scheduler exists) |
 | RRN / UPI ref | 12-digit UPI reference number in narrations & GPay statement |
 | VPA | UPI ID like `name@okhdfcbank` |
 | Bank hint (GPay) | Per-row line saying which linked bank account/card the payment used (`Paid by HDFC Bank 7679`, `Paid to Bank of India 0785`, or a RuPay credit card) |
@@ -63,9 +63,9 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 4. Upload bank statement → preview; upload GPay statement → preview.
 5. User fixes flagged rows, confirms each document.
 6. Run reconciliation → review suggested groups, open items by reason, fees, categories.
-7. Privacy Receipt shown after each upload; "What we store" page always accessible; optional "Create account to keep this" upgrades the session in place.
+7. Privacy Receipt shown after each upload; "What we store" page always accessible.
 
-### J2 — Optional account
+### J2 — Optional account (deferred from v1; Private Session only in v1)
 - Register (email + password, argon2id) either fresh or as an upgrade of the current Private Session (same owner, data kept, expiry cleared).
 - Login/logout; history of runs; saved category rules; exports.
 - Account data retention default: documents auto-purge 30 days after upload unless deleted sooner; account + saved rules remain until account deletion.
@@ -174,7 +174,7 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 
 ### 6.1 Sessions & accounts
 - **FR-01** `POST /api/session/private` creates an anonymous owner + session cookie (`HttpOnly`, `Secure` in prod, `SameSite=Lax`) and returns a CSRF token; TTL default 24h (config).
-- **FR-02** Optional account: register (email + password ≥ 10 chars, argon2id hash), login, logout; register from a Private Session upgrades that owner in place (data kept, `expires_at` cleared).
+- **FR-02** Optional account (deferred from v1; code exists but not exposed in v1 UI): register (email + password ≥ 10 chars, argon2id hash), login, logout; register from a Private Session upgrades that owner in place (data kept, `expires_at` cleared).
 - **FR-03** All resources scoped by `owner_id`; foreign or expired IDs return `404`; mutations require `X-CSRF-Token`.
 - **FR-04** Private owners past `expires_at` are purged (lazy purge at request start + `DELETE` cascade) before any other work.
 
@@ -311,7 +311,9 @@ Examples: `V04` on that row is error; `V05` opening missing and `V06` out-of-ord
 - `window_days` defaults to `settings.match_window_days` and must be 0–7; `rule priority` must be -100..100; rule pattern 1–255 chars; rule field in `counterparty|narration|vpa`.
 
 ### 9.4 Deletion semantics
-Document referenced by a run: `409 document_in_use` unless `force=true` (removes referencing runs/groups/evidence/fees). Delete-all removes documents, transactions, runs, rules; account delete also removes user/sessions/consents (audit log retained only as minimal deletion event per DPDP records? — v1 hard-deletes everything, see `TRUST_PRIVACY.md §5.4`).
+Document referenced by a run: `409 document_in_use` unless `force=true` (removes referencing runs/groups/evidence/fees). Delete-all removes documents, transactions, runs, rules. Delete-account (deferred from v1): removes user/sessions/consents plus everything in delete-all.
+
+Deletion-log policy: on account deletion, remove **all** financial content — documents, import rows, transactions, categories and rules. Keep only a tiny, content-free record: “an account was deleted on this date” — no email, no amounts, no names. Purge that minimal log after 12 months. Honest wording: “All your financial data is deleted. We keep a minimal log that a deletion happened, for one year.” (see `TRUST_PRIVACY.md §5.3`)
 
 ---
 

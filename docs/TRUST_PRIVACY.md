@@ -1,6 +1,6 @@
 # TRUST & PRIVACY — Design, Controls, and Claims Policy
 
-**Project:** UPI-First Finance Analyzer (working title)
+**Project:** Hisaab (हिसाब) — UPI-first statement reconciliation
 **Status:** Phase 0 baseline (locked 2026-12-26)
 **Related:** `ARCHITECTURE.md`, `SPEC.md`, `RULES.md`, `PHASE.md`, `MEMORY.md`
 
@@ -34,8 +34,8 @@ Trust is therefore a **product feature** (Private Session, Privacy Receipt, what
 - Process the raw file **in memory/tmpfs** and discard it before returning the upload response.
 - Show a **Privacy Receipt** after each upload generated from actual database state.
 - Scope every query to the current **owner** (Private Session or account); foreign IDs return `404`.
-- Let the user **export** and **delete** their data at any time (document, all data, account).
-- Auto-delete **Private Session** data at expiry (default 24 h) and **account documents** after the retention window (default 30 days) unless deleted earlier.
+- Let the user **delete their data** at any time (delete document, delete all data). Account login and delete-account are **not part of v1** (Private Session only); the account-delete flow is deferred to post-v1.
+- **Private Session** data carries a 24 h TTL. Expiry is enforced lazily — at the start of each API request expired owners and their data are purged (cascade). There is **no scheduled cron in v1**, so on a quiet app expired data can sit until the next request; do not claim "auto-deleted in 24 h" until a scheduler exists. User can end a session early via logout.
 - Keep **derived data only** (normalized rows and results) with masked account display (`••••last4`) and keyed HMAC for dedupe/matching.
 - Show the original narration/source line and rule ID on every match, open item, fee and category.
 
@@ -47,7 +47,7 @@ Trust is therefore a **product feature** (Private Session, Privacy Receipt, what
 |---|---|---|---|---|
 | Raw uploaded file (CSV/XLS/XLSX/PDF) | parse once | request memory / tmpfs temp file only | **not persisted**; deleted in `finally` before response | automatic |
 | Decrypted PDF bytes / password | parse locked PDF | memory only; never logged/stored | request-scoped | automatic |
-| `documents` metadata (kind, provider, period, `account_masked` last-4, `account_hmac`, `file_hmac`, parser/ruleset version) | preview, matching, evidence, dedupe | Postgres (Neon SG) | Private Session: TTL (default 24 h); account: 30 days (`ACCOUNT_RETENTION_DAYS`) | purge job + delete endpoints |
+| `documents` metadata (kind, provider, period, `account_masked` last-4, `account_hmac`, `file_hmac`, parser/ruleset version) | preview, matching, evidence, dedupe | Postgres (Neon SG) | Private Session: TTL (default 24 h), purged lazily on API requests (no scheduled cron in v1); account: 30 days (`ACCOUNT_RETENTION_DAYS`) | delete endpoints; lazy purge |
 | `import_rows` (cells_json, checks_json) | preview/fix + line evidence | Postgres | same as parent document | cascade on doc delete/purge |
 | `transactions` normalized rows incl. `narration_raw` | analysis, evidence, categories | Postgres | same as parent document | cascade |
 | `reconciliation_runs`, `match_groups`, `group_members`, `evidence`, `fee_findings` | results, dashboard, export | Postgres | same as parent documents (deleted with them) | cascade with force / purge |
@@ -63,6 +63,9 @@ Trust is therefore a **product feature** (Private Session, Privacy Receipt, what
 
 Retention defaults are configurable (`PRIVATE_SESSION_TTL_HOURS=24`, `ACCOUNT_RETENTION_DAYS=30`); changing them requires updating the public notice version and `MEMORY.md`.
 
+### Third-party counterparty data (honest disclosure)
+The app stores counterparty names and UPI IDs that appear in **your** statements. Those individuals are not Hisaab users and have not consented to Hisaab processing their data. We retain counterparty data only for your session/retention TTL and never contact, profile, or share those third parties. This is disclosed so you can decide whether to upload statements containing third-party identifiers.
+
 ---
 
 ## 4. Private Session and accounts
@@ -70,7 +73,7 @@ Retention defaults are configurable (`PRIVATE_SESSION_TTL_HOURS=24`, `ACCOUNT_RE
 ### 4.1 Private Session (default)
 - `POST /api/session/private` creates `owners(kind=private, expires_at=now+TTL)` and sets an opaque `HttpOnly; Secure; SameSite=Lax` cookie. The raw token is never stored; only its hash.
 - All features work identically under the private owner. Returns a CSRF token stored by the SPA in memory and sent as `X-CSRF-Token` on mutations.
-- Expiry: default 24 h absolute. Lazy purge at the start of every API request deletes expired owners and cascades all data. User can end early via logout.
+- Expiry: default 24 h absolute. Lazy purge at the start of every API request deletes expired owners and cascades all data (request-triggered; no scheduled background job in v1). User can end early via logout.
 - No email, no password, no name — the only data is what the statement itself provides (minimised per §3).
 
 ### 4.2 Optional account
@@ -110,12 +113,15 @@ It never claims more than the database contains; counts are queried, not hard-co
 | Action | Effect |
 |---|---|
 | Delete document | Cascades import_rows + transactions; runs referencing it are deleted (`force=true`) or deletion is blocked (`409 document_in_use`) until user confirms; audit event logged |
-| Delete all my data | Deletes documents, rows, transactions, runs, groups, evidence, fee findings, category rules for the owner; keeps account credentials, consent record and minimal deletion audit event |
-| Delete account | Everything in “all data” plus user, sessions, consents, category rules; hard delete; confirmation requires password; audit event with no PII retained only if legally required (default: none retained) |
+| Delete all my data | Deletes documents, rows, transactions, runs, groups, evidence, fee findings, category rules for the owner; keeps consent record and minimal deletion audit event |
+| Delete account | **Deferred from v1** (Private Session only in v1). Post-v1: everything in “all data” plus user, sessions, consents, category rules; hard delete; confirmation requires password; audit event with no PII retained only if legally required (default: none retained) |
 | Private Session expiry/logout | Purges owner + all data; nothing left to delete |
-| Lazy purge | Runs at start of every API request; deletes expired private owners and documents past `expires_at`; deletions cascade |
+| Lazy purge | Runs at start of every API request; deletes expired private owners and documents past `expires_at`; deletions cascade. Request-triggered only — no scheduled cron in v1. |
 
 Purge jobs are idempotent and covered by tests (purge twice, owner gone, no orphan rows).
+
+### Deletion-log policy (SPEC §9.4; deferred from v1)
+On account deletion (post-v1): remove **all** financial content — documents, import rows, transactions, categories and rules. Keep only a tiny, content-free record: “an account was deleted on this date” — no email, no amounts, no names. Purge that minimal log after 12 months. Honest wording: “All your financial data is deleted. We keep a minimal log that a deletion happened, for one year.”
 
 ---
 
@@ -130,7 +136,7 @@ Aligned to the Digital Personal Data Protection Act, 2023 (and rules in force at
 | Data minimisation | Only derived rows needed for reconciliation; raw files discarded; account masked; no PAN/DOB/phone/address collected — **MVP** |
 | Purpose limitation | Data never used for ads, profiling, model training, or sold; no AI in v1 — **MVP** |
 | Accuracy & correction | User can fix flagged rows and change categories; corrections audited — **MVP** |
-| Storage limitation | TTL 24h (private) / 30d (account docs) with automatic purge — **MVP** |
+| Storage limitation | TTL 24h (private) / 30d (account docs), purged lazily on API requests (no scheduled cron in v1; expiry not guaranteed auto-deletion until a scheduler exists) — **MVP** |
 | Security safeguards | Controls in §7; TLS; provider at-rest encryption; owner scoping; upload hardening — **MVP** |
 | Breach intimation | Incident runbook §10: notify affected users and the Data Protection Board without delay as required — **process + template before launch** |
 | Grievance redressal | Named grievance contact (email) published in footer/privacy page; response within stated SLA — **before launch (open item)** |
