@@ -113,13 +113,15 @@ export default function App() {
     const load = async () => {
       setLoading(true)
       try {
-        const data = await getMe('')
+        const data = await getMe(session?.csrf_token || '')
         if (active) {
           setSession(data)
-          setView('upload')
+          if (!session) setView('upload')
         }
       } catch {
-        if (active) setSession(null)
+        // Don't clobber an existing session on poll failure;
+        // only clear on the very first load attempt.
+        if (active && !session) setSession(null)
       } finally {
         if (active) setLoading(false)
       }
@@ -128,9 +130,9 @@ export default function App() {
     const timer = setInterval(load, 30 * 1000)
     return () => {
       active = false
-      clearTimeout(timer)
+      clearInterval(timer)
     }
-  }, [])
+  }, [session])
 
   useEffect(() => {
     let active = true

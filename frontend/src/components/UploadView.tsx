@@ -12,8 +12,8 @@ type UploadViewProps = {
 }
 
 const ALLOWED_UPLOAD_EXT: Record<string, string> = {
-  bank_statement: '.xls .xlsx .csv .pdf',
-  upi_report: '.json .csv .pdf',
+  bank_statement: '.xls,.xlsx,.csv,.pdf',
+  upi_report: '.json,.csv,.pdf',
 }
 
 type Kind = 'bank_statement' | 'upi_report'
