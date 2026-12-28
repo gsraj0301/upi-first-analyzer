@@ -24,7 +24,7 @@
 | 2 | Upload → preview → fix + Private Session + privacy features | **Complete** |
 | 3a | Reconciliation + fees + categories + review UI | **Implemented & synthetically verified** (real-sample local acceptance pending) |
 | 3b | PDF parsers: HDFC PDF + GPay PDF | **Complete** (local acceptance OK; real-sample result in MEMORY §2.9) |
-| 4 | Dashboard, export, trust pages, security review, deploy | **In progress** (DashboardView + trust pages + brand kit complete; CI gate + demo package done; deploy env vars (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `APP_SECRET`) pending in Render dashboard; post-deploy verification checklist pending; export omitted from v1 per user decision) |
+| 4 | Dashboard, export, trust pages, security review, deploy | **In progress** (DashboardView + trust pages + brand kit complete; CI gate + demo package done; Render env vars `DATABASE_URL`/`MIGRATION_DATABASE_URL`/`APP_SECRET` set; post-deploy verification checklist pending; export omitted from v1 per user decision) |
 
 ---
 
@@ -197,7 +197,7 @@ OCR of scanned images, PhonePe/Paytm adapters, PDF layout changes beyond fixture
 - [x] **Trust surfaces:** `/privacy` notice (versioned — third-party counterparty notice + honest deletion-log text), `/security`, `/terms`, `/.well-known/security.txt`, footer contact link (GitHub issues); claim copy checked against `TRUST_PRIVACY.md §11`; grievance email still pending (open item Q2 in MEMORY.md).
 - [x] **Privacy centre:** what we store (live counts: documents/rows/transactions, retention expiry), receipts, delete document, delete all, delete account (account UI deferred from v1 per scope lock).
 - [x] Compliance/security: ASVS L1-subset self-review complete (`docs/ASVS_L1_SELF_REVIEW.md`), dependency/secret scans wired in CI (`pip-audit`, `gitleaks`). Friendly external review + incident runbook with real contacts + subprocessor list are blocked on Q2 (grievance email, user decision before public launch).
-- [x] **Deploy:** Render Free (Singapore) + Neon Free (Singapore) via `render.yaml`; **app deployed to Render** (auto-deploy from `main`), Neon project `bold-wave-66298709` linked via `neon init`; **env vars (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `APP_SECRET`) pending in Render dashboard**; verify cold start, upload caps, 10 MB, 5k rows; pace bandwidth (5 GB/mo); set spend alerts.
+- [x] **Deploy:** Render Free (Singapore) + Neon Free (Singapore) via `render.yaml`; **app deployed to Render** (auto-deploy from `main`), Neon project `bold-wave-66298709` linked via `neon init`; **env vars (`DATABASE_URL`, `MIGRATION_DATABASE_URL`, `APP_SECRET`) set in Render dashboard**; verify cold start, upload caps, 10 MB, 5k rows; pace bandwidth (5 GB/mo); set spend alerts.
 - [x] CI/CD: `.github/workflows/ci.yml` runs the full frontend gate (`npm ci` → `lint` → `typecheck` → `build` → `audit`) plus backend ruff/mypy/pytest/synth on every push/PR to `main`. Render auto-deploy from `main` is configured in the Render dashboard.
 - [x] Demo package: `demo/` contains synthetic-only demo files for all 21 synth scenarios (bank/upi Excel/CSV/JSON/PDF + `answer_key.json`, layout variations, `_manifest.json`) for the landing "try sample"; no real statement data, no screenshots with real data.
 - [ ] Post-deploy verification checklist (health, private session, upload, reconcile, delete-all, headers, logs hygiene, Neon storage).
