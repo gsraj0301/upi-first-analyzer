@@ -63,7 +63,8 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
       const response = await uploadDocument(file, kind, 'auto', consentVersion, csrf, pdfPassword || undefined)
       onUploaded(response)
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : 'Upload failed. Try again.'
+      const apiErr = err instanceof ApiError ? err : null
+      const message = apiErr?.message || (err instanceof Error ? err.message : 'Upload failed. Try again.')
       setError(message)
       show({ tone: 'danger', title: 'Upload failed', message })
       if (err instanceof ApiError && err.code.startsWith('pdf_password')) {

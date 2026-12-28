@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   Alert,
   Button,
@@ -106,6 +106,9 @@ export default function App() {
 
   const csrf = session?.csrf_token || ''
 
+  const sessionRef = useRef<SessionState | null>(null)
+  sessionRef.current = session
+
   const navigate = useCallback((next: string) => setView(next as View), [])
 
   useEffect(() => {
@@ -113,15 +116,18 @@ export default function App() {
     const load = async () => {
       setLoading(true)
       try {
-        const data = await getMe(session?.csrf_token || '')
+        const data = await getMe(sessionRef.current?.csrf_token || '')
         if (active) {
+          const hadSession = sessionRef.current
           setSession(data)
-          if (!session) setView('upload')
+          // Only navigate to Upload on initial session establishment,
+          // never on subsequent polls — that would kick the user out of
+          // Dashboard / Reconcile / Categories mid-session.
+          if (!hadSession && data) setView('upload')
         }
       } catch {
-        // Don't clobber an existing session on poll failure;
-        // only clear on the very first load attempt.
-        if (active && !session) setSession(null)
+        // Poll failures must not clobber a live session; individual
+        // API calls surface their own errors where they occur.
       } finally {
         if (active) setLoading(false)
       }
@@ -132,7 +138,7 @@ export default function App() {
       active = false
       clearInterval(timer)
     }
-  }, [session])
+  }, [])
 
   useEffect(() => {
     let active = true
