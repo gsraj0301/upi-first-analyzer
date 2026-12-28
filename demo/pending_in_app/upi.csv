@@ -1,0 +1,3 @@
+date,time,detail,upi_ref,bank_hint,remark,status
+05/11/2026,09:15,Paid to SWIGGY ₹250.00,UPI reference number: 412345678901,Paid by HDFC Bank 7679,Paid for BREAKFAST with UPI Circle,SUCCESS
+06/11/2026,14:05,Paid to WAITING SHOP ₹200.00,UPI reference number: 412345678908,Paid by HDFC Bank 7679,,PENDING

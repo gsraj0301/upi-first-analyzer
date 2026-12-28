@@ -35,7 +35,15 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
   }
 
   return (
-    <header className="sticky top-0 z-20 border-b border-hisaab-border bg-hisaab-paper/90 backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-border bg-surface/90 backdrop-blur">
+      {/* Skip to content */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:rounded-control focus:px-3 focus:py-2 focus:bg-white focus:border-primary focus:text-ink"
+      >
+        Skip to content
+      </a>
+
       <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <button
           type="button"
@@ -43,10 +51,10 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
           className="flex items-center gap-2 rounded-control"
           aria-label="Hisaab — home"
         >
-          <span className="flex h-8 w-8 items-center justify-center rounded-control bg-hisaab-teal text-white">
-            <LogoMark className="h-5 w-5" checkColor="#115E59" />
+          <span className="flex h-8 w-8 items-center justify-center rounded-control bg-primary text-white">
+            <LogoMark className="h-5 w-5" checkColor="#FFFFFF" />
           </span>
-          <span className="text-lg font-bold tracking-tight text-hisaab-ink">Hisaab</span>
+          <span className="text-lg font-bold tracking-tight text-ink">Hisaab</span>
         </button>
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
@@ -58,8 +66,8 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
               aria-current={currentView === link.view ? 'page' : undefined}
               className={`rounded-control px-3 py-2 text-sm font-medium transition-colors duration-150 ${
                 currentView === link.view
-                  ? 'bg-hisaab-teal-tint text-hisaab-teal-dark'
-                  : 'text-hisaab-muted hover:bg-hisaab-teal-tint/60 hover:text-hisaab-teal-dark'
+                  ? 'bg-primary-tint text-primary-dark'
+                  : 'text-muted hover:bg-primary-tint/60 hover:text-primary-dark'
               }`}
             >
               {link.label}
@@ -70,14 +78,20 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
         <div className="flex items-center gap-2">
           {session ? (
             <>
-              <span className="hidden items-center gap-1.5 rounded-full bg-hisaab-teal-tint px-2.5 py-1 text-[11px] font-semibold text-hisaab-teal-dark sm:inline-flex">
-                <span className="h-1.5 w-1.5 rounded-full bg-hisaab-teal" aria-hidden="true" />
+              <span className="hidden items-center gap-1.5 rounded-full bg-primary-tint px-2.5 py-1 text-[11px] font-semibold text-primary-dark sm:inline-flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" aria-hidden="true" />
                 Private session
               </span>
+              {session.expires_at && (
+                <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] font-semibold text-muted">
+                  <span className="h-1.5 w-1.5 rounded-full bg-muted" aria-hidden="true" />
+                  Expires {session.expires_at.replace('T', ' ').replace(/Z$/, ' UTC')}
+                </span>
+              )}
               <button
                 type="button"
                 onClick={onLogout}
-                className="rounded-control border border-hisaab-border px-3 py-1.5 text-sm font-semibold text-hisaab-muted transition-colors duration-150 hover:border-hisaab-problem/40 hover:text-hisaab-problem"
+                className="rounded-control border border-border px-3 py-1.5 text-sm font-semibold text-muted transition-colors duration-150 hover:border-danger/40 hover:text-danger"
               >
                 End
               </button>
@@ -86,7 +100,7 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
             <button
               type="button"
               onClick={onStartPrivate}
-              className="rounded-control bg-hisaab-teal px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-hisaab-teal-dark"
+              className="rounded-control bg-primary px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-primary-dark"
             >
               <span className="hidden sm:inline">Start private session</span>
               <span className="sm:hidden">Start</span>
@@ -95,7 +109,7 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
-            className="rounded-control p-2 text-hisaab-ink transition-colors duration-150 hover:bg-hisaab-teal-tint md:hidden"
+            className="rounded-control p-2 text-ink transition-colors duration-150 hover:bg-primary-tint md:hidden"
             aria-label={menuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={menuOpen}
           >
@@ -105,7 +119,7 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
       </div>
 
       {menuOpen && (
-        <nav className="border-t border-hisaab-border bg-hisaab-paper px-4 pb-4 pt-2 md:hidden" aria-label="Mobile">
+        <nav className="border-t border-border bg-surface px-4 pb-4 pt-2 md:hidden" aria-label="Mobile">
           <ul className="flex flex-col gap-1">
             {links.map((link) => (
               <li key={link.view}>
@@ -115,8 +129,8 @@ export default function Navbar({ session, currentView, onNavigate, onStartPrivat
                   aria-current={currentView === link.view ? 'page' : undefined}
                   className={`w-full rounded-control px-3 py-2.5 text-left text-sm font-medium transition-colors duration-150 ${
                     currentView === link.view
-                      ? 'bg-hisaab-teal-tint text-hisaab-teal-dark'
-                      : 'text-hisaab-muted hover:bg-hisaab-teal-tint/60'
+                      ? 'bg-primary-tint text-primary-dark'
+                      : 'text-muted hover:bg-primary-tint/60'
                   }`}
                 >
                   {link.label}

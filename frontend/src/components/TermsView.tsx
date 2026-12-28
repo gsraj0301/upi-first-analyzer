@@ -2,6 +2,8 @@ type TermsViewProps = {
   onBack: () => void
 }
 
+import { Alert } from './ui'
+
 const TERMS_SECTIONS = [
   {
     title: '1 · What Hisaab does',
@@ -44,6 +46,11 @@ export default function TermsView({ onBack }: TermsViewProps) {
       <p className="mt-1 text-sm text-hisaab-muted">
         Version 2026-12-27 · Plain-language summary · Not legal advice
       </p>
+
+      <Alert tone="warning" title="Informational only">
+        Hisaab is a reconciliation aid, not financial, legal, or tax advice. Always verify important
+        figures against your own records before acting on them.
+      </Alert>
 
       <div className="mt-8 space-y-4">
         {TERMS_SECTIONS.map((section) => (

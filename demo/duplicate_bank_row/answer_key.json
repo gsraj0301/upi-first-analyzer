@@ -1,0 +1,58 @@
+{
+  "bank": {
+    "checks": [
+      {
+        "code": "duplicate_row",
+        "row": 3,
+        "rule_id": "V03",
+        "severity": "warn"
+      }
+    ],
+    "parser_id": "hdfc_excel",
+    "parser_version": "1.0",
+    "row_count": 3
+  },
+  "categories": {
+    "bank:1": "food_dining",
+    "bank:2": "groceries",
+    "bank:3": "groceries",
+    "upi:1": "food_dining",
+    "upi:2": "groceries"
+  },
+  "expected_error": null,
+  "fees": [],
+  "groups": [
+    {
+      "amount_paise": 25000,
+      "bank_row": 1,
+      "rule_id": "M1",
+      "status": "auto",
+      "type": "exact",
+      "upi_row": 1
+    },
+    {
+      "amount_paise": 18000,
+      "bank_row": 2,
+      "rule_id": "M1",
+      "status": "auto",
+      "type": "exact",
+      "upi_row": 2
+    }
+  ],
+  "open_items": [],
+  "ruleset_version": "1.0",
+  "scenario": "duplicate_bank_row",
+  "seed": 42,
+  "skip_rows": [
+    {
+      "row": 3,
+      "side": "bank"
+    }
+  ],
+  "upi": {
+    "checks": [],
+    "parser_id": "gpay_structured",
+    "parser_version": "1.0",
+    "row_count": 2
+  }
+}

@@ -1,0 +1,4 @@
+date,time,detail,upi_ref,bank_hint,remark,status
+05/11/2026,09:15,Paid to SWIGGY ₹250.00,UPI reference number: 412345678901,Paid by HDFC Bank 7679,Paid for BREAKFAST with UPI Circle,SUCCESS
+06/11/2026,14:10,Paid to EXTERNAL MERCHANT ₹99.00,UPI reference number: 412345678909,Paid by Bank of India 0785,,SUCCESS
+06/11/2026,14:15,Paid to CARD SHOP ₹49.00,UPI reference number: 412345678910,Paid by State Bank of India XX84 | RuPay credit card,,SUCCESS

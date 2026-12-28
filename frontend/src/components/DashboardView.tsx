@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import type { ReactNode } from 'react'
 import {
   ApiError,
   getReconciliation,
@@ -8,10 +7,13 @@ import {
   type FeeFinding,
   type PrivacySummary,
   type RunDetail,
+  type RunSummary,
 } from '../lib/api'
 import { Doughnut } from 'react-chartjs-2'
 import { Chart as ChartJS, CategoryScale, Tooltip, Legend, ArcElement } from 'chart.js'
 import { CheckCircleIcon, EyeIcon, HelpIcon, ReceiptIcon, UploadIcon } from './Icons'
+import { Card, CardHeader, CardTitle, CardBody, Button, StatCard } from './ui'
+import { formatInr, formatDate } from '../lib/format'
 
 ChartJS.register(CategoryScale, Tooltip, Legend, ArcElement)
 
@@ -21,10 +23,7 @@ type DashboardViewProps = {
 }
 
 function formatPaise(paise: number) {
-  return `₹${(paise / 100).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`
+  return formatInr(paise)
 }
 
 const CHART_COLOURS = [
@@ -35,40 +34,6 @@ const CHART_COLOURS = [
   '#7FA38A', // sage
   '#94A3B8', // grey
 ]
-
-type Tone = 'teal' | 'amber' | 'slate' | 'fee'
-
-const TONE_CLASSES: Record<Tone, string> = {
-  teal: 'bg-hisaab-teal-tint text-hisaab-teal',
-  amber: 'bg-hisaab-amber-bg text-hisaab-amber',
-  slate: 'bg-hisaab-fee-bg text-hisaab-fee',
-  fee: 'bg-hisaab-fee-bg text-hisaab-fee',
-}
-
-function StatCard({
-  icon,
-  label,
-  value,
-  subtitle,
-  tone,
-}: {
-  icon: ReactNode
-  label: string
-  value: string | number
-  subtitle?: string
-  tone: Tone
-}) {
-  return (
-    <div className="rounded-card border border-hisaab-border bg-white p-4">
-      <span className={`flex h-9 w-9 items-center justify-center rounded-control ${TONE_CLASSES[tone]}`}>
-        {icon}
-      </span>
-      <p className="mt-3 text-2xl font-bold tabular-nums text-hisaab-ink">{value}</p>
-      <p className="text-sm font-medium text-hisaab-ink">{label}</p>
-      {subtitle && <p className="mt-0.5 text-xs text-hisaab-muted">{subtitle}</p>}
-    </div>
-  )
-}
 
 function FeeFindingRow({ finding }: { finding: FeeFinding }) {
   return (
@@ -96,9 +61,57 @@ function FeeFindingRow({ finding }: { finding: FeeFinding }) {
   )
 }
 
+function Sparkline({
+  values,
+  labels,
+}: {
+  values: number[]
+  labels: string[]
+}) {
+  if (values.length === 0) return null
+  const max = Math.max(...values)
+  const min = Math.min(...values)
+  const range = max - min || 1
+  const points = values
+    .map((v, i) => {
+      const x = (i / (values.length - 1 || 1)) * 100
+      const y = 100 - ((v - min) / range) * 100
+      return `${x},${y}`
+    })
+    .join(' ')
+  const first = values[0]
+  const last = values[values.length - 1]
+  const trend = last >= first ? '↑' : '↓'
+  return (
+    <div className="h-24 w-full flex items-end gap-1 px-2 pb-2 text-xs text-muted">
+      <svg
+        className="w-full h-16 text-success"
+        viewBox="0 0 100 100"
+        preserveAspectRatio="none"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <polyline points={points} />
+      </svg>
+      <div className="flex justify-between mt-1 font-mono tabular-nums text-ink">
+        <span>{first}</span>
+        <span>{trend} {last}</span>
+      </div>
+      <div className="flex justify-between text-[10px] opacity-60">
+        {labels.length > 0 ? <span>{labels[0]}</span> : <span>—</span>}
+        {labels.length > 0 ? <span>{labels[labels.length - 1]}</span> : <span>—</span>}
+      </div>
+    </div>
+  )
+}
+
 export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) {
   const [privacy, setPrivacy] = useState<PrivacySummary | null>(null)
   const [run, setRun] = useState<RunDetail | null>(null)
+  const [runs, setRuns] = useState<RunSummary[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -111,6 +124,7 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
         listReconciliations(csrf),
       ])
       setPrivacy(privacyResponse)
+      setRuns(runResponse.runs)
       if (runResponse.runs.length > 0) {
         const latest = runResponse.runs[0]
         const detail = await getReconciliation(latest.id, csrf)
@@ -215,26 +229,29 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
       )}
 
       {!run ? (
-        <div className="rounded-card border border-hisaab-border bg-white p-10 text-center">
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-hisaab-teal-tint text-hisaab-teal">
-            <UploadIcon className="h-6 w-6" />
-          </span>
-          <h2 className="mt-4 text-base font-semibold text-hisaab-ink">Nothing to show yet</h2>
-          <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-hisaab-muted">
-            Upload your bank statement and your Google Pay statement, confirm both, and your results
-            will appear here.
-          </p>
-          {onNavigate && (
-            <button
-              type="button"
-              onClick={() => onNavigate('upload')}
-              className="mt-5 inline-flex h-11 items-center justify-center rounded-control bg-hisaab-teal px-5 text-sm font-semibold text-white shadow-sm transition-colors duration-150 hover:bg-hisaab-teal-dark"
-            >
-              Upload your first statement
-            </button>
-          )}
-        </div>
-      ) : (
+        <Card padded>
+          <CardHeader>
+            <div className="flex flex-col items-center justify-center gap-3">
+              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary-tint text-primary">
+                <UploadIcon className="h-6 w-6" />
+              </span>
+              <CardTitle>Nothing to show yet</CardTitle>
+              <p className="mx-auto mt-1 max-w-sm text-sm leading-relaxed text-muted">
+                Upload your bank statement and your Google Pay statement, confirm both, and your results will appear here.
+              </p>
+            </div>
+          </CardHeader>
+          <CardBody>
+            {onNavigate && (
+              <Button onClick={() => onNavigate('upload')} className="mt-4">
+                Upload your first statement
+              </Button>
+            )}
+          </CardBody>
+        </Card>
+      )
+      :
+      (
         <>
           {/* Summary cards — max four, per design system */}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -268,6 +285,17 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
             />
           </div>
 
+          {/* Matched trend over recent runs */}
+          <section className="mt-6 rounded-card border border-hisaab-border bg-white p-5">
+            <CardHeader>
+              <CardTitle>Matched over time</CardTitle>
+              <p className="mt-1 text-sm text-muted">Auto-matched groups in recent reconciliation runs.</p>
+            </CardHeader>
+            <CardBody>
+              <Sparkline values={runs.map((r) => Number(r.stats?.auto_groups ?? 0))} labels={runs.map((r) => formatDate(r.created_at).slice(0, 16))} />
+            </CardBody>
+          </section>
+
           {/* Spend by category */}
           <section className="mt-6 rounded-card border border-hisaab-border bg-white p-5">
             <h2 className="text-sm font-semibold text-hisaab-ink">Spending by category</h2>
@@ -277,11 +305,11 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
               </p>
             ) : (
               <div className="mt-4 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                <div className="relative mx-auto h-64 w-full max-w-sm">
+                <div className="relative mx-auto w-full max-w-sm [aspect-ratio:1/1]">
                   <Doughnut data={doughnutData} options={doughnutOptions} />
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center pb-10">
-                    <span className="text-xs text-hisaab-muted">Total spend</span>
-                    <span className="text-lg font-bold tabular-nums text-hisaab-ink">
+                    <span className="text-xs text-muted">Total spend</span>
+                    <span className="text-lg font-bold tabular-nums text-ink">
                       {formatPaise(totalSpend)}
                     </span>
                   </div>

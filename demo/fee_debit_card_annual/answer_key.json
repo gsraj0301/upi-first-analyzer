@@ -1,0 +1,38 @@
+{
+  "bank": {
+    "checks": [],
+    "parser_id": "hdfc_excel",
+    "parser_version": "1.0",
+    "row_count": 3
+  },
+  "categories": {
+    "bank:1": "food_dining",
+    "bank:2": "bank_fees",
+    "bank:3": "bank_fees",
+    "upi:1": "food_dining"
+  },
+  "expected_error": null,
+  "fees": [
+    {
+      "bank_row": 2,
+      "fee_paise": 20000,
+      "fee_type": "debit_card_fee",
+      "gst_bank_row": 3,
+      "gst_paise": 3600,
+      "rule_id": "F10",
+      "status": "confirmed"
+    }
+  ],
+  "groups": [],
+  "open_items": [],
+  "ruleset_version": "1.0",
+  "scenario": "fee_debit_card_annual",
+  "seed": 42,
+  "skip_rows": [],
+  "upi": {
+    "checks": [],
+    "parser_id": "gpay_structured",
+    "parser_version": "1.0",
+    "row_count": 1
+  }
+}

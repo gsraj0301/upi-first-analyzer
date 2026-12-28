@@ -13,6 +13,8 @@ import {
   type RunDetail,
   type RunSummary,
 } from '../lib/api'
+import { Button, Card, CardBody } from './ui'
+import { formatInr, formatDate } from '../lib/format'
 
 type TabKey = 'exact' | 'suggested' | 'open' | 'fees'
 
@@ -37,20 +39,12 @@ const STATUS_STYLES: Record<string, string> = {
   rejected: 'bg-hisaab-problem-bg text-hisaab-problem border-hisaab-border',
 }
 
-function formatPaise(paise: number) {
-  return `₹${(paise / 100).toLocaleString('en-IN', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })}`
-}
-
 function formatTime(value: string | null) {
-  if (!value) return '—'
-  return value.replace('T', ' ').replace(/Z$/, ' UTC')
+  return formatDate(value)
 }
 
 function calcValue(key: string, value: unknown) {
-  if (typeof value === 'number' && key.endsWith('_paise')) return formatPaise(value)
+  if (typeof value === 'number' && key.endsWith('_paise')) return formatInr(value)
   if (typeof value === 'object' && value !== null) return JSON.stringify(value)
   return String(value)
 }
@@ -102,7 +96,7 @@ function GroupCard({
               {member.txn && (
                 <span className={`tabular-nums ${member.txn.direction === 'credit' ? 'font-semibold text-hisaab-teal' : 'font-semibold text-hisaab-ink'}`}>
                   {member.txn.direction === 'credit' ? '+' : '−'}
-                  {formatPaise(member.txn.amount_paise)}
+                  {formatInr(member.txn.amount_paise)}
                 </span>
               )}
             </div>
@@ -123,32 +117,31 @@ function GroupCard({
         ))}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="outline"
+          size="sm"
           aria-expanded={expanded}
           onClick={onToggle}
-          className="rounded-lg border border-hisaab-border px-3 py-1.5 text-xs font-semibold text-hisaab-ink hover:bg-hisaab-paper"
         >
           {expanded ? 'Hide evidence' : 'View evidence'}
-        </button>
+        </Button>
         {group.status === 'suggested' && (
           <>
-            <button
-              type="button"
+            <Button
+              size="sm"
               disabled={busy}
               onClick={() => onDecision(group, 'accept')}
-              className="rounded-lg bg-hisaab-teal px-3 py-1.5 text-xs font-semibold text-white hover:bg-hisaab-teal-dark disabled:bg-slate-400"
             >
               Accept
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
               disabled={busy}
               onClick={() => onDecision(group, 'reject')}
-              className="rounded-lg border border-hisaab-border bg-hisaab-problem-bg px-3 py-1.5 text-xs font-semibold text-hisaab-problem hover:bg-hisaab-problem-bg disabled:bg-slate-100"
             >
               Reject
-            </button>
+            </Button>
           </>
         )}
       </div>
@@ -192,9 +185,9 @@ function GroupCard({
 
 function tokenValue(group: MatchGroup): string | null {
   const calc = group.calc
-  if (typeof calc.amount_paise === 'number') return formatPaise(calc.amount_paise)
-  if (typeof calc.bank_amount_paise === 'number') return formatPaise(calc.bank_amount_paise)
-  if (group.members[0]?.txn) return formatPaise(group.members[0].txn.amount_paise)
+  if (typeof calc.amount_paise === 'number') return formatInr(calc.amount_paise)
+  if (typeof calc.bank_amount_paise === 'number') return formatInr(calc.bank_amount_paise)
+  if (group.members[0]?.txn) return formatInr(group.members[0].txn.amount_paise)
   return null
 }
 
@@ -211,9 +204,9 @@ function FeeCard({ finding }: { finding: FeeFinding }) {
         </span>
       </div>
       <p className="mt-2 text-sm tabular-nums text-hisaab-ink">
-        Detected {formatPaise(finding.detected_amount_paise)}
+        Detected {formatInr(finding.detected_amount_paise)}
         {finding.expected_gst_paise !== null
-          ? ` · expected GST ${formatPaise(finding.expected_gst_paise)}`
+          ? ` · expected GST ${formatInr(finding.expected_gst_paise)}`
           : ''}
       </p>
       <p className="mt-1 text-sm text-hisaab-muted">{finding.explanation}</p>
@@ -476,18 +469,13 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
             />
           </div>
           <div className="flex items-end">
-            <button
-              type="button"
+            <Button
               disabled={loading || !effectiveBank || !effectiveUpi}
               onClick={handleCreate}
-              className={`w-full rounded-lg px-4 py-2 text-sm font-semibold transition ${
-                loading || !effectiveBank || !effectiveUpi
-                  ? 'bg-slate-400 text-white cursor-not-allowed'
-                  : 'bg-hisaab-teal text-white hover:bg-hisaab-teal-dark'
-              }`}
+              className="w-full"
             >
               {loading ? 'Running…' : 'Run reconciliation'}
-            </button>
+            </Button>
           </div>
         </div>
         {runs.length > 0 && (
@@ -553,51 +541,51 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
                 ['fees', `Fees (${activeRun.fee_findings.length})`],
               ] as Array<[TabKey, string]>
             ).map(([key, label]) => (
-              <button
+              <Button
                 key={key}
-                type="button"
+                variant="outline"
+                size="sm"
                 role="tab"
                 aria-selected={tab === key}
                 onClick={() => {
                   setTab(key)
                   if (key !== 'open') setReasonFilter('')
                 }}
-                className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${
+                className={`${
                   tab === key
-                    ? 'bg-hisaab-teal text-white'
-                    : 'border border-hisaab-border bg-white text-hisaab-ink hover:bg-hisaab-paper'
+                    ? 'bg-primary text-white'
+                    : 'text-ink hover:bg-surface'
                 }`}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
 
           {tab === 'open' && openReasons.length > 0 && (
             <div className="mb-3 flex flex-wrap gap-2" aria-label="Filter by open reason">
-              <button
-                type="button"
+              <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setReasonFilter('')}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                  reasonFilter === ''                   ? 'bg-hisaab-teal text-white'
-                  : 'border border-hisaab-border bg-white text-hisaab-ink'
+                className={`${
+                  reasonFilter === '' ? 'bg-primary text-white' : 'text-ink hover:bg-surface'
                 }`}
               >
                 All ({openGroups.length})
-              </button>
+              </Button>
               {openReasons.map((reason) => (
-                <button
+                <Button
                   key={reason}
-                  type="button"
+                  variant="outline"
+                  size="sm"
                   onClick={() => setReasonFilter(reason)}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                    reasonFilter === reason
-                  ? 'bg-hisaab-teal text-white'
-                  : 'border border-hisaab-border bg-white text-hisaab-ink'
+                  className={`${
+                    reasonFilter === reason ? 'bg-primary text-white' : 'text-ink hover:bg-surface'
                   }`}
                 >
                   {reason} · {REASON_LABELS[reason] || 'Open item'} ({stats?.open_by_reason?.[reason] ?? openGroups.filter((group) => (group.reason_code || 'O99') === reason).length})
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -605,9 +593,11 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
           {tab === 'fees' ? (
             <div className="space-y-3">
               {activeRun.fee_findings.length === 0 ? (
-                <p className="rounded-xl border border-hisaab-border bg-white p-4 text-sm text-hisaab-muted">
-                  No fee findings in this run.
-                </p>
+                <Card padded>
+                  <CardBody className="text-center py-6">
+                    <p className="text-sm text-muted">No fee findings in this run.</p>
+                  </CardBody>
+                </Card>
               ) : (
                 activeRun.fee_findings.map((finding) => (
                   <FeeCard key={finding.id} finding={finding} />
@@ -615,9 +605,11 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
               )}
             </div>
           ) : visibleGroups.length === 0 ? (
-            <p className="rounded-xl border border-hisaab-border bg-white p-4 text-sm text-hisaab-muted">
-              No groups in this view.
-            </p>
+            <Card padded>
+              <CardBody className="text-center py-6">
+                <p className="text-sm text-muted">No groups in this view.</p>
+              </CardBody>
+            </Card>
           ) : (
             <div className="space-y-3">
               {visibleGroups.map((group) => (
@@ -636,9 +628,11 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
       )}
 
       {!activeRun && !loading && (
-        <p className="rounded-xl border border-hisaab-border bg-white p-4 text-sm text-hisaab-muted">
-          No reconciliation run yet. Upload and confirm both documents, then run reconciliation.
-        </p>
+        <Card padded>
+          <CardBody className="text-center py-8">
+            <p className="text-sm text-muted">No reconciliation run yet. Upload and confirm both documents, then run reconciliation.</p>
+          </CardBody>
+        </Card>
       )}
     </div>
   )

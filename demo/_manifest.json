@@ -1,0 +1,39 @@
+{
+  "layouts": [
+    "date_formats",
+    "extra_preamble_footer",
+    "indian_comma_amounts",
+    "masked_refs",
+    "multi_sheet",
+    "no_opening_balance",
+    "renamed_columns",
+    "reordered_columns",
+    "single_amount_drcr",
+    "single_amount_signed",
+    "slash_narration",
+    "standard"
+  ],
+  "scenarios": [
+    "ambiguous_same_amount",
+    "batch_settlement",
+    "broken_balance_row",
+    "duplicate_bank_row",
+    "failed_in_app",
+    "fee_adjusted_match",
+    "fee_debit_card_annual",
+    "fee_min_balance",
+    "fee_sms_gst",
+    "fee_suspected_unknown",
+    "gst_rounding",
+    "happy_exact_ref",
+    "late_settlement_1d",
+    "late_settlement_2d",
+    "mixed_channels_bank",
+    "other_linked_account",
+    "password_pdf",
+    "pending_in_app",
+    "refund_pair",
+    "truncated_narration",
+    "wrapped_pdf_narration"
+  ]
+}

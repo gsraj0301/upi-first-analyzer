@@ -1,0 +1,24 @@
+{
+  "categories": {},
+  "checks": [
+    {
+      "code": "opening_balance_missing",
+      "row": 0,
+      "rule_id": "V05",
+      "severity": "warn"
+    }
+  ],
+  "metadata": {
+    "account_masked": "7679"
+  },
+  "rows": [
+    {
+      "amount_paise": 25000,
+      "channel": "UPI",
+      "direction": "debit",
+      "ref_id": "412345678901",
+      "row_index": 0,
+      "txn_date": "2026-11-05"
+    }
+  ]
+}

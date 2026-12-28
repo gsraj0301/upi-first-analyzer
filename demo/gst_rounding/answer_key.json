@@ -1,0 +1,49 @@
+{
+  "bank": {
+    "checks": [],
+    "parser_id": "hdfc_excel",
+    "parser_version": "1.0",
+    "row_count": 5
+  },
+  "categories": {
+    "bank:1": "food_dining",
+    "bank:2": "bank_fees",
+    "bank:3": "bank_fees",
+    "bank:4": "bank_fees",
+    "bank:5": "bank_fees",
+    "upi:1": "food_dining"
+  },
+  "expected_error": null,
+  "fees": [
+    {
+      "bank_row": 2,
+      "fee_paise": 3333,
+      "fee_type": "sms_alert_charge",
+      "gst_bank_row": 3,
+      "gst_paise": 600,
+      "rule_id": "F10",
+      "status": "confirmed"
+    },
+    {
+      "bank_row": 4,
+      "fee_paise": 12505,
+      "fee_type": "debit_card_fee",
+      "gst_bank_row": 5,
+      "gst_paise": 2251,
+      "rule_id": "F10",
+      "status": "confirmed"
+    }
+  ],
+  "groups": [],
+  "open_items": [],
+  "ruleset_version": "1.0",
+  "scenario": "gst_rounding",
+  "seed": 42,
+  "skip_rows": [],
+  "upi": {
+    "checks": [],
+    "parser_id": "gpay_structured",
+    "parser_version": "1.0",
+    "row_count": 1
+  }
+}

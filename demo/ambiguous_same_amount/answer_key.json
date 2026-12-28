@@ -1,0 +1,77 @@
+{
+  "bank": {
+    "checks": [
+      {
+        "code": "ref_masked",
+        "row": 2,
+        "rule_id": "N06",
+        "severity": "warn"
+      },
+      {
+        "code": "ref_masked",
+        "row": 3,
+        "rule_id": "N06",
+        "severity": "warn"
+      }
+    ],
+    "parser_id": "hdfc_excel",
+    "parser_version": "1.0",
+    "row_count": 3
+  },
+  "categories": {
+    "bank:1": "food_dining",
+    "bank:2": "other",
+    "bank:3": "other",
+    "upi:1": "food_dining",
+    "upi:2": "other",
+    "upi:3": "other"
+  },
+  "expected_error": null,
+  "fees": [],
+  "groups": [],
+  "open_items": [
+    {
+      "reason_code": "O08",
+      "row": 2,
+      "side": "bank"
+    },
+    {
+      "reason_code": "O08",
+      "row": 3,
+      "side": "bank"
+    },
+    {
+      "reason_code": "O08",
+      "row": 2,
+      "side": "upi"
+    },
+    {
+      "reason_code": "O08",
+      "row": 3,
+      "side": "upi"
+    }
+  ],
+  "ruleset_version": "1.0",
+  "scenario": "ambiguous_same_amount",
+  "seed": 42,
+  "skip_rows": [],
+  "upi": {
+    "checks": [
+      {
+        "code": "ref_missing",
+        "row": 2,
+        "rule_id": "N06",
+        "severity": "warn"
+      },
+      {
+        "code": "ref_missing",
+        "row": 3,
+        "rule_id": "N06",
+        "severity": "warn"
+      }
+    ],
+    "parser_id": "gpay_structured",
+    "parser_version": "1.0",
+    "row_count": 3
+  }
+}

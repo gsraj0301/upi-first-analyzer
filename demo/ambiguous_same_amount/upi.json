@@ -1,0 +1,38 @@
+{
+  "meta": {
+    "account_masked": null,
+    "kind": "upi_report",
+    "period_end": "2026-11-30",
+    "period_start": "2026-11-01",
+    "provider": "gpay"
+  },
+  "rows": [
+    {
+      "bank_hint": "Paid by HDFC Bank 7679",
+      "date": "05/11/2026",
+      "detail": "Paid to SWIGGY \u20b9250.00",
+      "remark": "Paid for BREAKFAST with UPI Circle",
+      "status": "SUCCESS",
+      "time": "09:15",
+      "upi_ref": "UPI reference number: 412345678901"
+    },
+    {
+      "bank_hint": "Paid by HDFC Bank 7679",
+      "date": "06/11/2026",
+      "detail": "Paid to ALPHA STORE \u20b9777.00",
+      "remark": "",
+      "status": "SUCCESS",
+      "time": "16:00",
+      "upi_ref": ""
+    },
+    {
+      "bank_hint": "Paid by HDFC Bank 7679",
+      "date": "06/11/2026",
+      "detail": "Paid to ALPHA STOR \u20b9777.00",
+      "remark": "",
+      "status": "SUCCESS",
+      "time": "16:05",
+      "upi_ref": ""
+    }
+  ]
+}

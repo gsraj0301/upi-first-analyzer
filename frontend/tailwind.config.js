@@ -3,6 +3,15 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      fontSize: {
+        xs: ['0.75rem', { lineHeight: '1rem' }],
+        sm: ['0.875rem', { lineHeight: '1.25rem' }],
+        base: ['1rem', { lineHeight: '1.5rem' }],
+        lg: ['1.125rem', { lineHeight: '1.75rem' }],
+        xl: ['1.25rem', { lineHeight: '1.75rem' }],
+        '2xl': ['1.5rem', { lineHeight: '2rem' }],
+        '3xl': ['1.875rem', { lineHeight: '2.25rem' }],
+      },
       colors: {
         hisaab: {
           teal: '#0F766E',
@@ -28,6 +37,21 @@ export default {
             grey: '#94A3B8',
           },
         },
+        // Semantic aliases
+        primary: '#0F766E',
+        'primary-dark': '#115E59',
+        'primary-tint': '#E6F4F1',
+        success: '#0F766E',
+        'success-tint': '#E6F4F1',
+        warning: '#B45309',
+        'warning-tint': '#FEF3C7',
+        danger: '#B91C1C',
+        'danger-tint': '#FEE2E2',
+        surface: '#FAF8F4',
+        'surface-light': '#FFFFFF',
+        border: '#E7E2D9',
+        ink: '#0F172A',
+        muted: '#526072',
       },
       borderRadius: {
         card: '12px',
@@ -41,6 +65,6 @@ export default {
         lift: '0 4px 16px rgba(15, 23, 42, 0.08)',
       },
     },
+    plugins: [],
   },
-  plugins: [],
 }

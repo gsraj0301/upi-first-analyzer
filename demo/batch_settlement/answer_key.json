@@ -1,0 +1,50 @@
+{
+  "bank": {
+    "checks": [],
+    "parser_id": "hdfc_excel",
+    "parser_version": "1.0",
+    "row_count": 2
+  },
+  "categories": {
+    "bank:1": "food_dining",
+    "bank:2": "other",
+    "upi:1": "food_dining",
+    "upi:2": "other",
+    "upi:3": "other"
+  },
+  "expected_error": null,
+  "fees": [],
+  "groups": [
+    {
+      "amount_paise": 25000,
+      "bank_row": 1,
+      "rule_id": "M1",
+      "status": "auto",
+      "type": "exact",
+      "upi_row": 1
+    },
+    {
+      "amount_paise": 100000,
+      "bank_row": 2,
+      "rule_id": "M3",
+      "status": "suggested",
+      "type": "batch",
+      "upi_row": null,
+      "upi_rows": [
+        2,
+        3
+      ]
+    }
+  ],
+  "open_items": [],
+  "ruleset_version": "1.0",
+  "scenario": "batch_settlement",
+  "seed": 42,
+  "skip_rows": [],
+  "upi": {
+    "checks": [],
+    "parser_id": "gpay_structured",
+    "parser_version": "1.0",
+    "row_count": 3
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "bank": {
+    "checks": [],
+    "parser_id": "hdfc_excel",
+    "parser_version": "1.0",
+    "row_count": 3
+  },
+  "categories": {
+    "bank:1": "food_dining",
+    "bank:2": "shopping",
+    "bank:3": "refunds",
+    "upi:1": "food_dining",
+    "upi:2": "shopping",
+    "upi:3": "refunds"
+  },
+  "expected_error": null,
+  "fees": [],
+  "groups": [
+    {
+      "amount_paise": 25000,
+      "bank_row": 1,
+      "rule_id": "M1",
+      "status": "auto",
+      "type": "exact",
+      "upi_row": 1
+    },
+    {
+      "amount_paise": 30000,
+      "bank_row": 2,
+      "rule_id": "M1",
+      "status": "auto",
+      "type": "exact",
+      "upi_row": 2
+    },
+    {
+      "amount_paise": 30000,
+      "bank_row": 3,
+      "rule_id": "M4",
+      "status": "auto",
+      "type": "refund",
+      "upi_row": 3
+    }
+  ],
+  "open_items": [],
+  "ruleset_version": "1.0",
+  "scenario": "refund_pair",
+  "seed": 42,
+  "skip_rows": [],
+  "upi": {
+    "checks": [],
+    "parser_id": "gpay_structured",
+    "parser_version": "1.0",
+    "row_count": 3
+  }
+}

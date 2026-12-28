@@ -1,0 +1,57 @@
+{
+  "bank": {
+    "checks": [],
+    "parser_id": "hdfc_excel",
+    "parser_version": "1.0",
+    "row_count": 6
+  },
+  "categories": {
+    "bank:1": "food_dining",
+    "bank:2": "other",
+    "bank:3": "other",
+    "bank:4": "food_dining",
+    "bank:5": "other",
+    "bank:6": "bills_utilities",
+    "upi:1": "food_dining"
+  },
+  "expected_error": null,
+  "fees": [],
+  "groups": [],
+  "open_items": [
+    {
+      "reason_code": "O05",
+      "row": 2,
+      "side": "bank"
+    },
+    {
+      "reason_code": "O05",
+      "row": 3,
+      "side": "bank"
+    },
+    {
+      "reason_code": "O05",
+      "row": 4,
+      "side": "bank"
+    },
+    {
+      "reason_code": "O05",
+      "row": 5,
+      "side": "bank"
+    },
+    {
+      "reason_code": "O05",
+      "row": 6,
+      "side": "bank"
+    }
+  ],
+  "ruleset_version": "1.0",
+  "scenario": "mixed_channels_bank",
+  "seed": 42,
+  "skip_rows": [],
+  "upi": {
+    "checks": [],
+    "parser_id": "gpay_structured",
+    "parser_version": "1.0",
+    "row_count": 1
+  }
+}
