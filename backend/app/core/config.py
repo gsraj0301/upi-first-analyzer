@@ -19,7 +19,7 @@ class Settings(BaseSettings):
     max_upload_bytes: int = 10 * 1024 * 1024
     max_rows_per_file: int = 5_000
     max_pdf_pages: int = 200
-    max_documents_per_owner: int = 3
+    max_documents_per_owner: int = 10
     consent_policy_version: str = "2026-12-27"
     session_cookie_name: str = "upi_session"
     rate_limit_login_per_minute: int = 10
