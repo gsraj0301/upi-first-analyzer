@@ -29,6 +29,7 @@ from app.analysis.open_items import (
     prepartition_reason,
 )
 from app.analysis.open_pairs import annotate_open_pairs
+from app.analysis.subscriptions import detect_subscriptions
 
 
 def _open_reason_group(
@@ -114,11 +115,19 @@ def reconcile(
         for index, finding in enumerate(fee_detection.findings)
     )
     assignments = assign_categories(bank_sorted + upi_sorted, fee_detection.fee_flags, user_rules)
+    subscription_detection = detect_subscriptions(upi_sorted)
 
-    stats = _build_stats(state.groups, findings, assignments, bank_sorted + upi_sorted)
+    stats = _build_stats(
+        state.groups,
+        findings,
+        subscription_detection.findings,
+        assignments,
+        bank_sorted + upi_sorted,
+    )
     return ReconciliationResult(
         groups=tuple(state.groups),
         fee_findings=findings,
+        subscription_findings=subscription_detection.findings,
         categories=assignments,
         stats=stats,
     )
@@ -127,6 +136,7 @@ def reconcile(
 def _build_stats(
     groups: list[GroupDraft],
     findings: tuple[object, ...],
+    subscription_findings: tuple[object, ...],
     assignments: Mapping[str, CategoryAssignment],
     txns: list[AnalysisTxn],
 ) -> dict[str, object]:
@@ -169,5 +179,12 @@ def _build_stats(
         "open_count": type_counts.get("open", 0),
         "open_by_reason": dict(sorted(open_by_reason.items())),
         "fee_finding_count": len(findings),
+        "subscription_finding_count": len(subscription_findings),
+        "subscription_monthly_paise": sum(
+            getattr(f, "monthly_paise", 0) for f in subscription_findings
+        ),
+        "subscription_annual_paise": sum(
+            getattr(f, "annual_paise", 0) for f in subscription_findings
+        ),
         "category_totals": dict(sorted(category_totals.items())),
     }

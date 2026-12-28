@@ -870,7 +870,12 @@ def delete_all_data(db: Session, owner: Owner) -> dict[str, int]:
         .scalar()
         or 0
     )
-    from app.models.entities import FeeFinding, ReconciliationRun, UserCategoryRule
+    from app.models.entities import (
+        FeeFinding,
+        ReconciliationRun,
+        SubscriptionFinding,
+        UserCategoryRule,
+    )
 
     rules = (
         db.query(func.count(UserCategoryRule.id))
@@ -890,6 +895,12 @@ def delete_all_data(db: Session, owner: Owner) -> dict[str, int]:
         .scalar()
         or 0
     )
+    subs = (
+        db.query(func.count(SubscriptionFinding.id))
+        .filter(SubscriptionFinding.owner_id == owner.id)
+        .scalar()
+        or 0
+    )
     db.query(Document).filter(Document.owner_id == owner.id).delete(synchronize_session=False)
     db.query(UserCategoryRule).filter(UserCategoryRule.owner_id == owner.id).delete(
         synchronize_session=False
@@ -906,6 +917,7 @@ def delete_all_data(db: Session, owner: Owner) -> dict[str, int]:
             "transactions": int(txns),
             "reconciliation_runs": int(runs),
             "fee_findings": int(fees),
+            "subscription_findings": int(subs),
             "category_rules": int(rules),
         },
     )
@@ -916,5 +928,6 @@ def delete_all_data(db: Session, owner: Owner) -> dict[str, int]:
         "transactions": int(txns),
         "reconciliation_runs": int(runs),
         "fee_findings": int(fees),
+        "subscription_findings": int(subs),
         "category_rules": int(rules),
     }

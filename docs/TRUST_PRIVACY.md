@@ -168,7 +168,7 @@ Uploaded statements during processing; derived financial data in DB; account cre
 | Over-retention | forgotten data | TTL fields + lazy purge; what-we-store page shows expiry; tests assert purge |
 | Backup exposure | provider snapshots | Neon provider encryption; no raw files exist; retention short on free tier; documented as residual risk |
 | Misleading claims | marketing vs behaviour | claim policy §11; receipts generated from DB; tests assert raw file not stored |
-| Denial of service / abuse | large or many uploads | size/row/page caps; per-session/owner upload limits (3 docs); IP/owner rate limits; free-tier timeout handling; clear 429/413/422 responses |
+| Denial of service / abuse | large or many uploads | size/row/page caps; IP/owner rate limits; free-tier timeout handling; clear 429/413/422 responses |
 
 ### 7.3 Hardening checklist (implemented Phases 2–4, tested)
 - **Identity/session:** argon2id; token hashes; rotation on login/register; logout revokes; expired purge; password length ≥ 10; generic auth errors; rate limit login/register.

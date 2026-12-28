@@ -313,7 +313,7 @@ Cloud Run (`asia-south1`, Mumbai) running the same image + Supabase Free Mumbai 
 
 ## 12. Operational limits & failure behaviour
 
-- **Caps:** `MAX_UPLOAD_BYTES = 10 MB`, `MAX_ROWS_PER_FILE = 5 000`, max 3 open documents per private session/owner, 200 pages per PDF.
+- **Caps:** `MAX_UPLOAD_BYTES = 10 MB`, `MAX_ROWS_PER_FILE = 5 000`, 200 pages per PDF.
 - **Timeouts:** processing runs inside the request with a hard per-file parse budget (e.g., 20 s target); if exceeded, return a clear error with no partial persistence (transaction rollback).
 - **Malformed input:** file-level failure → `422` with plain-language reason; row-level failure → row flagged with issue, rest of file preserved. Parser never crashes the request on one bad row.
 - **Idempotency:** uploading the same file twice in the same owner creates a new document (same `file_hmac` is surfaced as a warning, not blocked, so users can re-upload after fixing).

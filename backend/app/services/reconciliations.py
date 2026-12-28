@@ -22,6 +22,7 @@ from app.models.entities import (
     MatchGroup,
     Owner,
     ReconciliationRun,
+    SubscriptionFinding,
     Transaction,
     UserCategoryRule,
 )
@@ -262,6 +263,31 @@ def create_run(
             )
         )
 
+    for finding in result.subscription_findings:
+        db.add(
+            SubscriptionFinding(
+                owner_id=owner.id,
+                run_id=run.id,
+                transaction_id=finding.transaction_id,
+                subscription_type=finding.subscription_type,
+                rule_id=finding.rule_id,
+                matched_pattern=finding.matched_pattern,
+                occurrence_count=finding.occurrence_count,
+                first_date=finding.first_date,
+                last_date=finding.last_date,
+                avg_gap_days=finding.avg_gap_days,
+                avg_amount_paise=finding.avg_amount_paise,
+                total_paise=finding.total_paise,
+                monthly_paise=finding.monthly_paise,
+                annual_paise=finding.annual_paise,
+                member_transaction_ids=list(finding.member_transaction_ids),
+                status=finding.status,
+                explanation=finding.explanation,
+                sort_order=finding.sort_order,
+                created_at=now,
+            )
+        )
+
     txn_rows = {
         txn.id: txn
         for txn in db.query(Transaction)
@@ -302,6 +328,7 @@ def create_run(
             "group_count": stats.get("group_count", 0),
             "open_count": stats.get("open_count", 0),
             "fee_finding_count": stats.get("fee_finding_count", 0),
+            "subscription_finding_count": stats.get("subscription_finding_count", 0),
             "ruleset_version": config.ruleset_version,
         },
     )
@@ -333,6 +360,29 @@ def serialize_fee_finding(finding: FeeFinding) -> dict:
         "detected_amount_paise": finding.detected_amount_paise,
         "expected_gst_paise": finding.expected_gst_paise,
         "linked_transaction_id": finding.linked_transaction_id,
+        "status": finding.status,
+        "explanation": finding.explanation,
+        "created_at": iso_utc(finding.created_at),
+    }
+
+
+def serialize_subscription_finding(finding: SubscriptionFinding) -> dict:
+    return {
+        "id": finding.id,
+        "run_id": finding.run_id,
+        "transaction_id": finding.transaction_id,
+        "subscription_type": finding.subscription_type,
+        "rule_id": finding.rule_id,
+        "matched_pattern": finding.matched_pattern,
+        "occurrence_count": finding.occurrence_count,
+        "first_date": finding.first_date.isoformat() if finding.first_date else None,
+        "last_date": finding.last_date.isoformat() if finding.last_date else None,
+        "avg_gap_days": finding.avg_gap_days,
+        "avg_amount_paise": finding.avg_amount_paise,
+        "total_paise": finding.total_paise,
+        "monthly_paise": finding.monthly_paise,
+        "annual_paise": finding.annual_paise,
+        "member_transaction_ids": finding.member_transaction_ids,
         "status": finding.status,
         "explanation": finding.explanation,
         "created_at": iso_utc(finding.created_at),
@@ -372,6 +422,12 @@ def serialize_run_detail(db: Session, run: ReconciliationRun) -> dict:
         .order_by(FeeFinding.sort_order.asc(), FeeFinding.id.asc())
         .all()
     )
+    subscription_findings = (
+        db.query(SubscriptionFinding)
+        .filter(SubscriptionFinding.run_id == run.id)
+        .order_by(SubscriptionFinding.sort_order.asc(), SubscriptionFinding.id.asc())
+        .all()
+    )
     group_counts = (
         db.query(MatchGroup.type, func.count(MatchGroup.id))
         .filter(MatchGroup.run_id == run.id)
@@ -384,6 +440,9 @@ def serialize_run_detail(db: Session, run: ReconciliationRun) -> dict:
             "group_count": int(count),
             "group_counts": {str(kind): int(value) for kind, value in group_counts},
             "fee_findings": [serialize_fee_finding(item) for item in findings],
+            "subscription_findings": [
+                serialize_subscription_finding(item) for item in subscription_findings
+            ],
         }
     )
     return payload

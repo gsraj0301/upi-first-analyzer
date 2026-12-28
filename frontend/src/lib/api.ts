@@ -318,6 +318,27 @@ export interface FeeFinding {
   created_at: string
 }
 
+export interface SubscriptionFinding {
+  id: string
+  run_id: string
+  transaction_id: string
+  subscription_type: string
+  rule_id: string | null
+  matched_pattern: string | null
+  occurrence_count: number
+  first_date: string | null
+  last_date: string | null
+  avg_gap_days: number
+  avg_amount_paise: number
+  total_paise: number
+  monthly_paise: number
+  annual_paise: number
+  member_transaction_ids: string[]
+  status: string
+  explanation: string
+  created_at: string
+}
+
 export interface RunStats {
   group_count?: number
   group_types?: Record<string, number>
@@ -328,6 +349,9 @@ export interface RunStats {
   rejected_groups?: number
   open_count?: number
   fee_finding_count?: number
+  subscription_finding_count?: number
+  subscription_monthly_paise?: number
+  subscription_annual_paise?: number
   ruleset_version?: string
   window_days?: number
   refund_window_days?: number
@@ -351,6 +375,7 @@ export interface RunDetail extends RunSummary {
   group_count: number
   group_counts: Record<string, number>
   fee_findings: FeeFinding[]
+  subscription_findings: SubscriptionFinding[]
 }
 
 export interface GroupMember {

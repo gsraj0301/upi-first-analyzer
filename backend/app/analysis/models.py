@@ -117,8 +117,41 @@ class CategoryAssignment:
 
 
 @dataclass(frozen=True)
+class SubscriptionComponent:
+    subscription_type: str
+    rule_id: str
+    representative_transaction_id: str
+    occurrence_count: int
+    monthly_paise: int
+    annual_paise: int
+    member_transaction_ids: tuple[str, ...]
+    explanation: str
+
+
+@dataclass(frozen=True)
+class SubscriptionFindingDraft:
+    transaction_id: str
+    subscription_type: str
+    rule_id: str
+    matched_pattern: str | None
+    occurrence_count: int
+    first_date: object
+    last_date: object
+    avg_gap_days: int
+    avg_amount_paise: int
+    total_paise: int
+    monthly_paise: int
+    annual_paise: int
+    member_transaction_ids: tuple[str, ...]
+    status: str
+    explanation: str
+    sort_order: int = 0
+
+
+@dataclass(frozen=True)
 class ReconciliationResult:
     groups: tuple[GroupDraft, ...]
     fee_findings: tuple[FeeFindingDraft, ...]
+    subscription_findings: tuple[SubscriptionFindingDraft, ...]
     categories: dict[str, CategoryAssignment]
     stats: dict[str, object]

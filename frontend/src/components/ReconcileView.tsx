@@ -12,11 +12,12 @@ import {
   type MatchGroup,
   type RunDetail,
   type RunSummary,
+  type SubscriptionFinding,
 } from '../lib/api'
 import { Button, Card, CardBody } from './ui'
 import { formatInr, formatDate } from '../lib/format'
 
-type TabKey = 'exact' | 'suggested' | 'open' | 'fees'
+type TabKey = 'exact' | 'suggested' | 'open' | 'fees' | 'subscriptions'
 
 const REASON_LABELS: Record<string, string> = {
   O01: 'Failed UPI payment',
@@ -215,6 +216,29 @@ function FeeCard({ finding }: { finding: FeeFinding }) {
           Linked GST line: {finding.linked_transaction_id}
         </p>
       )}
+    </article>
+  )
+}
+
+function SubscriptionCard({ finding }: { finding: SubscriptionFinding }) {
+  return (
+    <article className="rounded-xl border border-hisaab-border bg-white p-4" data-testid="subscription-finding">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="rounded-md bg-hisaab-fee-bg px-2 py-0.5 text-xs font-mono text-hisaab-fee">
+          {finding.rule_id || 'S'}
+        </span>
+        <h3 className="text-sm font-bold capitalize">{finding.subscription_type.replace(/_/g, ' ')}</h3>
+        <span className="rounded-full border border-hisaab-border bg-hisaab-paper px-2 py-0.5 text-xs font-semibold text-hisaab-muted">
+          {finding.occurrence_count} occurrence{finding.occurrence_count !== 1 ? 's' : ''}
+        </span>
+      </div>
+      <p className="mt-2 text-sm tabular-nums text-hisaab-ink">
+        ₹{(finding.monthly_paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}/mo · ₹{(finding.annual_paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}/yr
+      </p>
+      <p className="mt-1 text-sm text-hisaab-muted">{finding.explanation}</p>
+      <p className="mt-1 font-mono text-xs text-hisaab-muted">
+        {finding.first_date} to {finding.last_date} · avg gap {finding.avg_gap_days} day(s)
+      </p>
     </article>
   )
 }
@@ -539,6 +563,7 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
                 ['suggested', `Suggested (${suggestedGroups.length})`],
                 ['open', `Open by reason (${openGroups.length})`],
                 ['fees', `Fees (${activeRun.fee_findings.length})`],
+                ['subscriptions', `Subscriptions (${activeRun.subscription_findings.length})`],
               ] as Array<[TabKey, string]>
             ).map(([key, label]) => (
               <Button
@@ -601,6 +626,20 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
               ) : (
                 activeRun.fee_findings.map((finding) => (
                   <FeeCard key={finding.id} finding={finding} />
+                ))
+              )}
+            </div>
+          ) : tab === 'subscriptions' ? (
+            <div className="space-y-3">
+              {activeRun.subscription_findings.length === 0 ? (
+                <Card padded>
+                  <CardBody className="text-center py-6">
+                    <p className="text-sm text-muted">No hidden subscriptions detected in this run.</p>
+                  </CardBody>
+                </Card>
+              ) : (
+                activeRun.subscription_findings.map((finding) => (
+                  <SubscriptionCard key={finding.id} finding={finding} />
                 ))
               )}
             </div>

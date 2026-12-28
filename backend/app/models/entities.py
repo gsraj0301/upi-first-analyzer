@@ -378,3 +378,43 @@ class FeeFinding(Base):
     explanation: Mapped[str] = mapped_column(Text, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)
+
+
+class SubscriptionFinding(Base):
+    __tablename__ = "subscription_findings"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    owner_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("owners.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    run_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("reconciliation_runs.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    transaction_id: Mapped[str] = mapped_column(
+        String(36),
+        ForeignKey("transactions.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    subscription_type: Mapped[str] = mapped_column(String(64), nullable=False)
+    rule_id: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    matched_pattern: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    occurrence_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    first_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    avg_gap_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    avg_amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    total_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    monthly_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    annual_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    member_transaction_ids: Mapped[list[str]] = mapped_column(JSON, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    explanation: Mapped[str] = mapped_column(Text, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=utcnow)

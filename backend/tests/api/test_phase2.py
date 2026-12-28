@@ -293,14 +293,11 @@ class TestUpload:
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "file_too_large"
 
-    def test_upload_document_cap(self, client):
+    def test_upload_document_no_cap(self, client):
         _, headers = start_private_session(client)
-        for _ in range(3):
+        for i in range(5):
             response = upload_file(client, headers, STANDARD / "bank.xlsx")
-            assert response.status_code == 201, response.text
-        response = upload_file(client, headers, STANDARD / "bank.xlsx")
-        assert response.status_code == 422
-        assert response.json()["error"]["code"] == "too_many_documents"
+            assert response.status_code == 201, f"upload {i+1} failed: {response.text}"
 
     def test_upload_upi_structured(self, client, tmp_path):
         from tools.synth.generator import generate_scenario

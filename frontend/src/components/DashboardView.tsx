@@ -198,18 +198,21 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
     []
   )
 
-  if (loading && !privacy && !run) {
+  if (loading) {
     return (
       <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
         <p className="text-sm text-hisaab-muted">Loading dashboard…</p>
       </div>
-    )
+    );
   }
 
   const stats = run?.stats
   const matched = Number(stats?.auto_groups ?? 0)
   const toCheck = Number(stats?.suggested_groups ?? 0)
   const notMatched = Number(stats?.open_count ?? 0)
+  const subCount = Number(stats?.subscription_finding_count ?? 0)
+  const subMonthly = Number(stats?.subscription_monthly_paise ?? 0)
+  const subAnnual = Number(stats?.subscription_annual_paise ?? 0)
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -281,6 +284,13 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
               label="Bank charges"
               value={feeFindings.length}
               subtitle="charges you may have missed"
+              tone="fee"
+            />
+            <StatCard
+              icon={<EyeIcon className="h-5 w-5" />}
+              label="Subscriptions"
+              value={subCount}
+              subtitle={`₹${(subMonthly / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}/mo · ₹${(subAnnual / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}/yr`}
               tone="fee"
             />
           </div>
@@ -370,6 +380,57 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
               <div className="mt-3 space-y-2">
                 {feeFindings.map((finding) => (
                   <FeeFindingRow key={finding.id} finding={finding} />
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* Subscriptions you may have missed */}
+          <section className="mt-6 rounded-card border border-hisaab-border bg-white p-5">
+            <div className="flex items-center justify-between">
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-hisaab-ink">
+                <EyeIcon className="h-4 w-4 text-hisaab-fee" />
+                Hidden subscriptions
+              </h2>
+              <span className="rounded-full bg-hisaab-fee-bg px-2.5 py-0.5 text-xs font-semibold tabular-nums text-hisaab-fee">
+                {subCount} finding{subCount !== 1 ? 's' : ''}
+              </span>
+            </div>
+            {subCount === 0 ? (
+              <p className="mt-3 text-sm text-hisaab-muted">
+                No recurring subscriptions detected yet. After a reconciliation run, subscriptions
+                like Netflix, Spotify, gym, or cloud storage that repeat monthly will show up here
+                with your estimated monthly and yearly cost.
+              </p>
+            ) : (
+              <div className="mt-3 space-y-2">
+                {(run.subscription_findings || []).map((finding) => (
+                  <div
+                    key={finding.id}
+                    className="rounded-control border border-hisaab-border bg-white p-3 text-sm"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="rounded-md bg-hisaab-fee-bg px-2 py-0.5 font-mono text-xs text-hisaab-fee">
+                          {finding.rule_id || 'S'}
+                        </span>
+                        <h4 className="text-sm font-bold capitalize text-hisaab-ink">
+                          {finding.subscription_type.replace(/_/g, ' ')}
+                        </h4>
+                        <span className="text-sm font-semibold tabular-nums text-hisaab-ink">
+                          ₹{(finding.monthly_paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}/mo
+                        </span>
+                      </div>
+                    </div>
+                    <p className="mt-1.5 text-sm leading-relaxed text-hisaab-muted">
+                      {finding.explanation}
+                    </p>
+                    <p className="mt-1 text-xs text-hisaab-muted">
+                      {finding.occurrence_count} occurrence{finding.occurrence_count !== 1 ? 's' : ''} from{' '}
+                      {finding.first_date} to {finding.last_date} · avg gap {finding.avg_gap_days} day(s)·
+                      estimated ₹{(finding.annual_paise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 })}/year
+                    </p>
+                  </div>
                 ))}
               </div>
             )}
