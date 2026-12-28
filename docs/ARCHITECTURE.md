@@ -8,7 +8,7 @@
 
 ## 1. Purpose
 
-A mobile-friendly web app where an individual uploads their **bank statement** (HDFC Excel, later PDF) and their **UPI app statement** (Google Pay PDF), the app extracts and validates both, reconciles them, detects bank fees/charges, categorises spending, and explains every match and mismatch in plain language with evidence (original statement line + rule used).
+A mobile-friendly web app where an individual uploads their **bank statement** (HDFC Excel, later PDF) and their **UPI app statement** (Google Pay PDF), the app extracts and validates both, reconciles them, detects bank fees/charges, detects hidden recurring subscriptions, categorises spending, and explains every match and mismatch in plain language with evidence (original statement line + rule used).
 
 **v1 target user:** individuals reconciling their own savings/salary account against Google Pay.
 **Money logic is deterministic, testable code. AI never calculates, matches, or confirms anything.**
@@ -97,9 +97,10 @@ Pure Python package, deterministic, no I/O. Submodules:
 - `open_items.py` — reason classification O01–O10, fallback O99, for anything unmatched.
 - `fees.py` — fee catalog rules F01–F11, GST pairing, recurrence, explanations.
 - `categories.py` — category taxonomy and rule C01+ resolution.
+- `subscriptions.py` — subscription catalog rules S01–S09, recurring-cadence chain detection, monthly/yearly cost estimation.
 - `engine.py` — `reconcile(bank_rows, upi_rows, config) -> ReconciliationResult`.
 
-`ReconciliationResult` contains `groups[]` (type, status, rule_id, rule_version, reason_code, score, explanation, calc, members, evidence[]), `fee_findings[]`, and `stats`. The service layer assigns database IDs before persisting; the engine never knows about IDs or the DB.
+`ReconciliationResult` contains `groups[]` (type, status, rule_id, rule_version, reason_code, score, explanation, calc, members, evidence[]), `fee_findings[]`, `subscription_findings[]`, and `stats`. The service layer assigns database IDs before persisting; the engine never knows about IDs or the DB.
 
 ### 4.5 Persistence
 - SQLAlchemy 2 (sync) + Alembic. SQLite for local dev/tests where possible; PostgreSQL for CI (service container) and production (Neon).
@@ -128,12 +129,12 @@ User fixes flagged rows (PATCH row) or skips them → POST /documents/{id}/confi
 POST /api/reconciliations {bank_document_id, upi_document_id, window_days?}
   └─ load confirmed canonical transactions for owner
   └─ analysis.engine.reconcile(...) pure
-  └─ persist run + groups + members + evidence + fee findings (with ruleset_version)
+  └─ persist run + groups + members + evidence + fee findings + subscription findings (with ruleset_version)
   └─ respond summary + counts
 ```
 
 ### 5.3 Review & dashboard
-- User sees exact/auto groups, suggested groups (Accept/Reject), open items grouped by reason, fee findings, category breakdown.
+- User sees exact/auto groups, suggested groups (Accept/Reject), open items grouped by reason, fee findings, subscription findings, category breakdown.
 - Decisions are stored on `match_groups.status` and appended to `audit_events`; a rejected suggestion re-opens its members as open items for display without re-running rules.
 - Category edits set `category_source = user`; optional "save rule" creates a `user_category_rules` row. Re-runs never overwrite user overrides.
 
@@ -181,6 +182,7 @@ Detailed column reference lives in `SPEC.md §5`. Core tables:
 | `group_members` | Txn ↔ group | `group_id`, `transaction_id`, `side`, `role` |
 | `evidence` | Quotes + rule explanations | `group_id`, `transaction_id`, `side`, `quote`, `rule_explanation`, `calculation_json` |
 | `fee_findings` | Detected charges | `run_id`, `transaction_id`, `fee_type`, `rule_id`, `detected_amount_paise`, `expected_gst_paise`, `linked_transaction_id`, `status`, `explanation`, `sort_order` |
+| `subscription_findings` | Detected recurring subscriptions | `run_id`, `transaction_id`, `subscription_type`, `rule_id`, `matched_pattern`, `occurrence_count`, `first_date`, `last_date`, `avg_gap_days`, `avg_amount_paise`, `total_paise`, `monthly_paise`, `annual_paise`, `member_transaction_ids`, `status`, `explanation`, `sort_order` |
 | `audit_events` | User-visible action log | `owner_id`, `action`, `entity_type`, `entity_id`, `detail_json`, `created_at` |
 
 No table stores raw uploaded files, full account numbers, emails inside narrations, or CSV/PDF bytes. `account_hmac` is a keyed hash (server secret) used only for account-matching hints; only last-4 (`account_masked`) is displayable.
@@ -259,6 +261,7 @@ backend/
       matching/            # M1–M5 + pass pipeline
       open_items.py        # O01–O10 (+O99)
       fees.py              # F01–F11
+      subscriptions.py     # S01–S09 recurring-subscription detection
       categories.py        # taxonomy + C rules
       engine.py            # reconcile()
   tests/

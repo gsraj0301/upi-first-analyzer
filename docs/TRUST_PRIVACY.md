@@ -50,7 +50,7 @@ Trust is therefore a **product feature** (Private Session, Privacy Receipt, what
 | `documents` metadata (kind, provider, period, `account_masked` last-4, `account_hmac`, `file_hmac`, parser/ruleset version) | preview, matching, evidence, dedupe | Postgres (Neon SG) | Private Session: TTL (default 24 h), purged lazily on API requests (no scheduled cron in v1); account: 30 days (`ACCOUNT_RETENTION_DAYS`) | delete endpoints; lazy purge |
 | `import_rows` (cells_json, checks_json) | preview/fix + line evidence | Postgres | same as parent document | cascade on doc delete/purge |
 | `transactions` normalized rows incl. `narration_raw` | analysis, evidence, categories | Postgres | same as parent document | cascade |
-| `reconciliation_runs`, `match_groups`, `group_members`, `evidence`, `fee_findings` | results, dashboard, export | Postgres | same as parent documents (deleted with them) | cascade with force / purge |
+| `reconciliation_runs`, `match_groups`, `group_members`, `evidence`, `fee_findings`, `subscription_findings` | results, dashboard, export | Postgres | same as parent documents (deleted with them) | cascade with force / purge |
 | `user_category_rules` | user’s saved keyword rules | Postgres | until user deletes rule or account | user delete / account delete |
 | `users` (email, argon2id hash) | optional account login | Postgres | until account deletion | hard delete on account delete |
 | `sessions` (token hash, csrf secret) | auth | Postgres | Private: TTL; Account: 14 days rolling | logout, expiry, delete-all/account |
@@ -106,14 +106,14 @@ Delete now: [Delete document] · [Delete everything]
 It never claims more than the database contains; counts are queried, not hard-coded.
 
 ### 5.2 What we store (`GET /api/privacy/summary` + `/privacy` UI)
-- Live counts and lists: documents (kind, provider, period, account ••••, uploaded, expires), counts of import rows/transactions/runs/fees/category rules, session mode + expiry, consent versions, retention configuration, subprocessors + regions, and a button per action (delete document, delete all data, delete account).
+- Live counts and lists: documents (kind, provider, period, account ••••, uploaded, expires), counts of import rows/transactions/runs/fees/subscription findings/category rules, session mode + expiry, consent versions, retention configuration, subprocessors + regions, and a button per action (delete document, delete all data, delete account).
 - Export of own data: **omitted from v1** per user decision; raw uploaded files are not retained and therefore cannot be exported (stated plainly).
 
 ### 5.3 Deletion semantics
 | Action | Effect |
 |---|---|
 | Delete document | Cascades import_rows + transactions; runs referencing it are deleted (`force=true`) or deletion is blocked (`409 document_in_use`) until user confirms; audit event logged |
-| Delete all my data | Deletes documents, rows, transactions, runs, groups, evidence, fee findings, category rules for the owner; keeps consent record and minimal deletion audit event |
+| Delete all my data | Deletes documents, rows, transactions, runs, groups, evidence, fee findings, subscription findings, category rules for the owner; keeps consent record and minimal deletion audit event |
 | Delete account | **Deferred from v1** (Private Session only in v1). Post-v1: everything in “all data” plus user, sessions, consents, category rules; hard delete; confirmation requires password; audit event with no PII retained only if legally required (default: none retained) |
 | Private Session expiry/logout | Purges owner + all data; nothing left to delete |
 | Lazy purge | Runs at start of every API request; deletes expired private owners and documents past `expires_at`; deletions cascade. Request-triggered only — no scheduled cron in v1. |

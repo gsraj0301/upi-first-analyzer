@@ -13,7 +13,8 @@ A mobile-friendly web app where an individual uploads two files for the same per
 2. Reconciliation: exact matches, fee-adjusted matches, likely matches (user confirms), and unmatched items explained by reason.
 3. Bank fee/charge detection with plain-language evidence.
 4. Deterministic spend categorisation with user corrections.
-5. Dashboard + a privacy receipt. (Exportable report omitted from v1 per user decision.)
+5. Hidden recurring-subscription detection with plain-language evidence (e.g. Netflix, Spotify, gym, cloud storage).
+6. Dashboard + a privacy receipt. (Exportable report omitted from v1 per user decision.)
 
 **v1 data targets:** HDFC bank statements (Excel; PDF in Phase 3b) and Google Pay statements (PDF). **v1 user:** individuals reconciling their own account. **v1 default mode:** Private Session (no signup), optional account to keep history.
 
@@ -25,6 +26,7 @@ A mobile-friendly web app where an individual uploads two files for the same per
 - Explain every difference between bank and UPI app records in plain language with evidence.
 - Never force a match; distinguish `auto`, `suggested`, and `open`.
 - Surface hidden bank charges, including fee + 18% GST pairs.
+- Surface hidden recurring subscriptions (video/music streaming, cloud, gym, SaaS) and estimate monthly/yearly cost.
 - Be layout-tolerant: handle other HDFC Excel/PDF variants and GPay PDFs, not just one sample.
 - Prove privacy by design: raw files never stored, minimal derived data, visible receipts, easy deletion.
 
@@ -48,6 +50,7 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 | Match group | Unit of reconciliation: one or more txns from both sides with a type, status, rule, evidence |
 | Open item | Unmatched (or ambiguous) transaction with a reason code |
 | Fee finding | Detected bank charge (fee, GST, penalty, etc.) |
+| Subscription finding | Detected recurring UPI debit (same merchant, ~monthly cadence, 2+ occurrences) with estimated monthly/yearly cost |
 | Ruleset version | Version string recorded with every run (`RULES.md §2`) |
 | Lineage | `transaction.import_row_id` → `import_rows.row_index/cells_json` (original source row) |
 | Privacy Receipt | Per-upload summary generated from actual DB state: rows read, what was stored, what was discarded |
@@ -219,11 +222,16 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 - **FR-62** Every categorised transaction stores its evidence in `category_rule` (descriptive system rule like `C-0007 (shopping: flipkart)`, user rule `U-<id>`, `USER-OVERRIDE`, or constants such as `FEE-PRECEDENCE`/`REFUND-TOKEN`) and can show the rule/keyword that assigned it.
 
 ### 6.8 Dashboard, export, privacy
-- **FR-70** Dashboard shows: matched/unmatched counts, open items by reason, fees total & findings, spend by category, and run metadata (ruleset/parser versions, window, documents).
-- **FR-71** Exports: **omitted from v1** per user decision. When re-added: XLSX (sheets: Summary, Match Groups, Open Items, Fees, Transactions, Evidence) and PDF (summary + evidence appendix + methodology/privacy note); generated from stored run data only.
+- **FR-70** Dashboard shows: matched/unmatched counts, open items by reason, fees total & findings, spend by category, subscriptions count + monthly/yearly cost, and run metadata (ruleset/parser versions, window, documents).
+- **FR-71** Exports: **omitted from v1** per user decision. When re-added: XLSX (sheets: Summary, Match Groups, Open Items, Fees, Subscriptions, Transactions, Evidence) and PDF (summary + evidence appendix + methodology/privacy note); generated from stored run data only.
 - **FR-72** Privacy Receipt per upload: read rows count, stored counts (documents/rows/transactions), discarded raw file notice + timestamp, masked account display, retention expiry.
 - **FR-73** What-we-store summary (`GET /api/privacy/summary`), delete-all (`POST /api/privacy/delete-all`), document delete, account delete; audit logged.
 - **FR-74** Public pages: `/privacy` notice (versioned), `/security` (controls + disclosure), `/.well-known/security.txt`.
+
+### 6.9 Subscription detection
+- **FR-75** Subscription rules S01–S09 detect recurring UPI debits on the UPI side (anchored keyword/context, side=upi, direction=debit, app_status not failed/pending, not refund) and create `subscription_findings` with explanation and evidence.
+- **FR-76** A subscription requires ≥ 2 occurrences of the same merchant within ~30-day intervals (±7 days tolerance) and similar amount (±₹5 tolerance default, configurable per rule); the engine chains qualifying rows and reports occurrence count, first/last date, avg gap, avg amount, monthly estimate, and annual estimate.
+- **FR-77** Subscription transactions are not blocked from matching/categorisation; they appear as suspected findings for user review in the Reconcile "Subscriptions" tab and Dashboard "Hidden subscriptions" stat card + section.
 
 ---
 
@@ -234,8 +242,8 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 | 1 | Landing | Headline "Your bank and UPI statements, matched.", hero image/PreviewCard, 3-step "How it works", trust strip (No bank login, File never stored, Evidence on every match), CTA **Analyze privately**, GitHub issues contact link, footer copyright "Made by Raj Gv". | — |
 | 2 | Consent & Upload | Plain-language consent checkbox (versioned), single self-contained upload area (Bank statement / UPI statement), drag & drop / file picker, PDF password shown only when PDF selected, consent label with "Read the privacy notice" button, h-12 "Upload and preview" submit button; provider auto-detected ('auto'), no provider selector; privacy receipt after each upload. | uploading / parsing / error (plain language) / success |
 | 3 | Row preview & fix | Summary header (rows, flagged count, period, account ••••last4, balance-chain status); table (mobile cards) with flagged first; inline edit for flagged rows; Skip row action; Confirm disabled while errors remain; collapsible `<details>` run details with arithmetic. | parsed / needs_review / confirmed |
-| 4 | Reconciliation setup & results | Two document selectors + window; summary cards (auto, suggested, open, fees); tabs/segments: Exact, Suggested, Open by reason, Fees; group cards with members, amounts, evidence drawer (source lines + rule + calc); Accept/Reject | no docs / running / completed / error |
-| 5 | Dashboard | **Max four summary cards:** Matched, Please check, Not matched, Bank charges (amounts in Indian number format); doughnut spend-by-category with data-table alternative below; fee findings section; collapsible run details (`<details>`) showing total and each finding; empty state shows "Upload your first statement" CTA when no data. | — |
+| 4 | Reconciliation setup & results | Two document selectors + window; summary cards (auto, suggested, open, fees, subscriptions); tabs/segments: Exact, Suggested, Open by reason, Fees, Subscriptions; group cards with members, amounts, evidence drawer (source lines + rule + calc); subscription cards (merchant, mo/yr cost, occurrences, dates); Accept/Reject | no docs / running / completed / error |
+| 5 | Dashboard | **Max five summary cards:** Matched, Please check, Not matched, Bank charges, Subscriptions (amounts in Indian number format); doughnut spend-by-category with data-table alternative below; fee findings section; hidden subscriptions section (merchant, mo/yr cost, occurrences, dates); collapsible run details (`<details>`) showing total and each finding; empty state shows "Upload your first statement" CTA when no data. | — |
 | 6 | Categories | List transactions, change category inline, "Always do this" toggle, category rule management; tabular-nums on amounts. | — |
 | 7 | Export | **omitted from v1** per user decision. Future: Download XLSX / PDF; report contents preview; note about evidence appendix. | generating / ready |
 | 8 | Privacy centre | What we store (live counts: documents/rows/transactions, retention expiry), receipts, delete document, delete all, delete account; trust pages (/privacy, /security, /terms) accessible outside session gate; footer includes "Made by Raj Gv", Privacy/Security/Terms links; activity log view available under account. | — |
@@ -310,9 +318,10 @@ Examples: `V04` on that row is error; `V05` opening missing and `V06` out-of-ord
 - `409`: `invalid_group_state` (decision only on `suggested` groups).
 - `404`: `not_found` for run/group/rule/transaction not owned or absent.
 - `window_days` defaults to `settings.match_window_days` and must be 0–7; `rule priority` must be -100..100; rule pattern 1–255 chars; rule field in `counterparty|narration|vpa`.
+- `GET /api/reconciliations/{id}` response includes `subscription_findings[]` alongside `fee_findings[]`.
 
 ### 9.4 Deletion semantics
-Document referenced by a run: `409 document_in_use` unless `force=true` (removes referencing runs/groups/evidence/fees). Delete-all removes documents, transactions, runs, rules. Delete-account (deferred from v1): removes user/sessions/consents plus everything in delete-all.
+Document referenced by a run: `409 document_in_use` unless `force=true` (removes referencing runs/groups/evidence/fees/subscriptions). Delete-all removes documents, transactions, runs, rules, subscription findings. Delete-account (deferred from v1): removes user/sessions/consents plus everything in delete-all.
 
 Deletion-log policy: on account deletion, remove **all** financial content — documents, import rows, transactions, categories and rules. Keep only a tiny, content-free record: “an account was deleted on this date” — no email, no amounts, no names. Purge that minimal log after 12 months. Honest wording: “All your financial data is deleted. We keep a minimal log that a deletion happened, for one year.” (see `TRUST_PRIVACY.md §5.3`)
 

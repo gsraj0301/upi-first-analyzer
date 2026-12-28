@@ -163,6 +163,7 @@ User placed `sample/` containing a real masked HDFC `.xls` statement (Nov 2026) 
 | D26 | Phase 3a initial rule clarifications | Descriptive `C-#### (category: keyword)` evidence; refund token before income; M5 ambiguity marks both sides O08; business indicators prefix-tolerant incl. MERCHANT; initial ruleset stays `1.0` | RULES §4.5, §6.3, §7.3 |
 | D27 | Transaction listing API | `GET /api/transactions` returns owner-scoped newest-first transactions to power Categories UI | SPEC §8.4 |
 | D28 | Phase 3a local acceptance fixture | Use structured GPay extraction in dev until Phase 3b PDF parser exists; record real-sample result in MEMORY | PHASE 3a, MEMORY §2.8 |
+| D29 | Subscription detection | S01–S09 rules (video, music, cloud, gym, dating, news, SaaS, gaming, generic); UPI debit recurrence chain (2+ occurrences, ~30-day interval ±7 days, amount tolerance per rule); monthly/yearly cost estimate; persisted as `subscription_findings` | SPEC §6.9, ARCH §4.4/§7 |
 
 ---
 
@@ -208,6 +209,7 @@ User placed `sample/` containing a real masked HDFC `.xls` statement (Nov 2026) 
 - **Match group**: output unit `{type: exact|fee_adjusted|refund|likely|batch|open, status: auto|suggested|accepted|rejected, rule_id, reason_code?, evidence[]}`.
 - **Open item reasons**: O01 app_failed, O02 app_pending, O03 other_linked_account, O04 bank_charge, O05 bank_missing_in_app_other_channel, O06 amount_diff_ref_match, O07 date_out_of_window, O08 ambiguous_candidates, O09 app_missing_in_bank, O10 bank_missing_in_app, O99 unknown.
 - **Fee findings**: F01 sms_alert_charge, F02 min_balance_penalty, F03 debit_card_fee, F04 statement_passbook_charge, F05 mandate_bounce, F06 cheque_return, F07 pg_settlement_fee, F08 cash_branch_service_charge, F09 gst_on_fee, F10 fee_plus_gst_pair, F11 suspected_charge.
+- **Subscription findings**: S01 video_streaming, S02 music_streaming, S03 cloud_storage, S04 gym_fitness, S05 dating_social, S06 news_media, S07 software_saas, S08 gaming, S09 generic_subscription; detected via UPI debit recurrence chain (2+ occurrences, ~30-day interval ±7 days); estimated monthly/yearly cost shown on Dashboard + Reconcile Subscriptions tab.
 - **Privacy Receipt**: per-upload DB-truth summary of what was read/stored/discarded + expiry.
 
 ---
@@ -286,3 +288,4 @@ docker build -t upi-analyzer .
 | 2026-12-27 | Phase 3b: GPay + HDFC PDF adapters, password path, synthetic PDF fixtures + 21 tests; real-sample acceptance OK (M1=112, open=24, fees=0); two parser bugs fixed (GPay digits-in-name amount theft; HDFC UTR-token shadowing RRN) |
 | 2026-12-27 | v1 scope locked: Hisaab name + design palette locked; Private Session only (no accounts/login UI, no PDF export, no saved rules UI, no audit UI); Option B purge (lazy only, no scheduled cron, softened 24h claim); third-party counterparty notice added; deletion-log policy recorded (SPEC §9.4); hidden charges surface on dashboard; docs (TRUST_PRIVACY, SPEC, PHASE, ARCHITECTURE, MEMORY) synced |
 | 2026-12-27 | Phase 4: Hisaab brand kit + DashboardView (fee findings + spend-by-category) + PrivacyView/SecurityView trust pages; Render app deployed, Neon project `bold-wave-66298709` linked; consent version mismatch bug fixed; **UI redesign (Q10):** Navbar/Footer on all pages, LandingPage, self-contained UploadView, rewritten DashboardView, TermsView, PrivacyView/SecurityView outside session gate, inline SVG icons, style tokens — smoke-tested headless; **export omitted from v1**; testing with new HDFC+GPay pair pending. |
+| 2026-12-28 | Hidden subscriptions feature: backend `subscriptions.py` (S01–S09 rules, recurrence chain detection, monthly/yearly cost), engine integration, `subscription_findings` ORM model + migration `0003`, service persistence/serialization, frontend `SubscriptionFinding` type + Dashboard stat card/section + ReconcileView Subscriptions tab; removed `max_documents_per_owner` cap (was 3 docs) with docs + test updates; all backend tests + frontend typecheck/lint pass; committed and pushed to GitHub |
