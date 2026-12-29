@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   BankIcon,
@@ -17,14 +16,12 @@ import {
   UploadIcon,
 } from './Icons'
 import { PrivacyReceipt } from './PrivacyReceipt'
-import { Alert, Button, Dialog, Spinner } from './ui'
+import { Alert, Button } from './ui'
 
 type LandingPageProps = {
   onStartPrivate: () => void
   apiError: string | null
   loading: boolean
-  sampleBusy: boolean
-  onLoadSample: () => Promise<boolean>
 }
 
 const STEPS: Array<{ title: string; body: string; icon: ReactNode }> = [
@@ -296,22 +293,7 @@ export default function LandingPage({
   onStartPrivate,
   apiError,
   loading,
-  sampleBusy,
-  onLoadSample,
 }: LandingPageProps) {
-  const [sampleDialogOpen, setSampleDialogOpen] = useState(false)
-  const [sampleRunning, setSampleRunning] = useState(false)
-
-  const handleSample = async () => {
-    setSampleRunning(true)
-    try {
-      const ok = await onLoadSample()
-      if (ok) setSampleDialogOpen(false)
-    } finally {
-      setSampleRunning(false)
-    }
-  }
-
   return (
     <div className="overflow-hidden">
       {/* 1. Hero */}
@@ -434,57 +416,6 @@ export default function LandingPage({
       </section>
 
       {/* 5. Try it with sample data */}
-      <section id="sample-data" className="scroll-mt-24 border-y border-line bg-surface">
-        <div className="mx-auto max-w-page px-4 py-16 sm:px-6 sm:py-20">
-          <div className="grid items-center gap-8 rounded-sheet border border-line bg-paper p-6 sm:p-8 lg:grid-cols-[1fr_auto]">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">No files needed</p>
-              <h2 className="mt-3 font-display text-2xl font-semibold text-ink sm:text-[1.75rem]">
-                Try it with sample data.
-              </h2>
-              <p className="mt-3 text-base leading-relaxed text-ink-muted">
-                Load a synthetic HDFC statement and Google Pay report — made-up amounts, an exact
-                match, a payment matched after a bank fee, and a bank charge finding with GST. It
-                runs through the same upload and privacy flow as your own files, and contains no
-                real data.
-              </p>
-              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  disabled={sampleBusy || sampleRunning}
-                  onClick={() => setSampleDialogOpen(true)}
-                  className="w-full sm:w-auto"
-                >
-                  {sampleBusy || sampleRunning ? 'Loading sample…' : 'Try it with sample data'}
-                </Button>
-                <p className="text-xs leading-relaxed text-ink-muted">
-                  Starts a private session. Synthetic files only.
-                </p>
-              </div>
-            </div>
-            <div className="hidden w-56 shrink-0 rounded-card border border-line bg-white p-4 lg:block" aria-hidden="true">
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-muted">Sample pair</p>
-              <div className="mt-3 flex items-center gap-2.5 rounded-control border border-line bg-paper px-3 py-2.5">
-                <BankIcon className="h-4 w-4 shrink-0 text-brand" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-ink">sample-bank.xlsx</p>
-                  <p className="text-xs text-ink-muted">HDFC · 5 KB</p>
-                </div>
-              </div>
-              <div className="mt-2 flex items-center gap-2.5 rounded-control border border-line bg-paper px-3 py-2.5">
-                <PhoneIcon className="h-4 w-4 shrink-0 text-brand" />
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-ink">sample-upi.pdf</p>
-                  <p className="text-xs text-ink-muted">Google Pay · 23 KB</p>
-                </div>
-              </div>
-              <p className="mt-3 text-xs text-ink-muted">Synthetic example · not a real statement</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* 6. What we store, and what we don't */}
       <section id="privacy" className="scroll-mt-24 mx-auto max-w-page px-4 py-16 sm:px-6 sm:py-20">
         <div className="grid gap-10 lg:grid-cols-[minmax(0,340px)_1fr] lg:items-start">
@@ -625,52 +556,6 @@ export default function LandingPage({
         </div>
       </section>
 
-      <Dialog
-        open={sampleDialogOpen}
-        onClose={() => {
-          if (!sampleRunning) setSampleDialogOpen(false)
-        }}
-        title="Load sample statements?"
-        description={
-          <>
-            <p>
-              This loads two synthetic example files — an HDFC bank statement and a Google Pay
-              report — through the normal upload flow. They contain made-up data only. If you
-              don&apos;t have a session yet, a private session starts first.
-            </p>
-            <p>
-              By continuing, you agree to the{' '}
-              <Link
-                to="/privacy"
-                className="font-semibold text-brand-deep underline underline-offset-2 hover:text-brand"
-              >
-                privacy notice (version 2026-12-27)
-              </Link>{' '}
-              so Hisaab can process these synthetic files for this demo.
-            </p>
-          </>
-        }
-      >
-        <div className="flex w-full flex-col gap-3 sm:flex-row sm:justify-end">
-          <Button
-            variant="outline"
-            disabled={sampleRunning}
-            onClick={() => setSampleDialogOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button onClick={handleSample} disabled={sampleRunning}>
-            {sampleRunning ? (
-              <>
-                <Spinner size="sm" />
-                Loading sample…
-              </>
-            ) : (
-              'Load sample statements'
-            )}
-          </Button>
-        </div>
-      </Dialog>
     </div>
   )
 }

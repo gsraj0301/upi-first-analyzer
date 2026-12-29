@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
   ApiError,
   createReconciliation,
@@ -33,7 +33,6 @@ import {
   groupTypeLabel,
   providerLabel,
 } from '../lib/status'
-import { isDemoLoaded } from '../lib/demo'
 import {
   BankIcon,
   CheckCircleIcon,
@@ -468,10 +467,6 @@ function ReconcileSkeleton() {
 }
 
 export default function ReconcileView({ csrf }: { csrf: string }) {
-  const location = useLocation()
-  const [sampleLoaded] = useState(
-    () => Boolean((location.state as { sample?: boolean } | null)?.sample) || isDemoLoaded(),
-  )
   const [reloadKey, setReloadKey] = useState(0)
   const [documents, setDocuments] = useState<DocumentSummary[]>([])
   const [runs, setRuns] = useState<RunSummary[]>([])
@@ -685,13 +680,6 @@ export default function ReconcileView({ csrf }: { csrf: string }) {
         title="What matched, and what didn't"
         description="Every result shows the original line and the rule behind it. Nothing is forced — you confirm the ones that are not certain."
       />
-
-      {sampleLoaded && (
-        <Alert tone="info" title="This session includes synthetic sample data" className="mb-6">
-          The demo HDFC statement and Google Pay report are made up to show how Hisaab works. They
-          contain no real payments or account details.
-        </Alert>
-      )}
 
       {error && (
         <Alert tone="danger" title="Something went wrong" className="mb-6">

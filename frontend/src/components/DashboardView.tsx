@@ -24,7 +24,6 @@ import { TallyRing } from './TallyRing'
 import { PageHeading } from './PageHeading'
 import { Alert, Button, Skeleton, StatCard, StatusChip } from './ui'
 import { formatDate, formatDateTime, formatInr, humanize } from '../lib/format'
-import { isDemoLoaded } from '../lib/demo'
 
 type DashboardViewProps = {
   csrf: string
@@ -189,7 +188,6 @@ function DashboardSkeleton() {
 export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) {
   const navigate = useNavigate()
   const go = onNavigate || navigate
-  const [demoLoaded] = useState(() => isDemoLoaded())
   const [privacy, setPrivacy] = useState<PrivacySummary | null>(null)
   const [run, setRun] = useState<RunDetail | null>(null)
   const [runs, setRuns] = useState<RunSummary[]>([])
@@ -274,12 +272,6 @@ export default function DashboardView({ csrf, onNavigate }: DashboardViewProps) 
             : 'Run your first reconciliation to see matched payments, differences and bank charges here.'
         }
       />
-
-      {demoLoaded && (
-        <Alert tone="info" title="This session includes synthetic sample data" className="mb-6">
-          The demo bank statement and Google Pay report are made up to show how Hisaab works.
-        </Alert>
-      )}
 
       {error && (
         <Alert tone="danger" title="We couldn't load your dashboard" className="mb-6">

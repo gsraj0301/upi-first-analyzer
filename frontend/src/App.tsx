@@ -15,7 +15,6 @@ import TermsView from './components/TermsView'
 import {
   ApiError,
   confirmDocument,
-  createReconciliation,
   deleteAccount,
   deleteAllData,
   deleteDocument,
@@ -29,7 +28,6 @@ import {
   privacySummary,
   registerAccount,
   startPrivateSession,
-  uploadDocument,
   type AuditEvent,
   type DocumentRow,
   type DocumentSummary,
@@ -40,7 +38,6 @@ import {
   type UploadResponse,
 } from './lib/api'
 import { Alert, Button, Dialog, Input, Skeleton, Spinner, useToast } from './components/ui'
-import { clearDemoLoaded, markDemoLoaded } from './lib/demo'
 
 const DashboardView = lazy(() => import('./components/DashboardView'))
 
@@ -103,7 +100,6 @@ export default function App() {
   const [session, setSession] = useState<SessionState | null>(null)
   const [sessionChecked, setSessionChecked] = useState(false)
   const [actionLoading, setActionLoading] = useState(false)
-  const [demoBusy, setDemoBusy] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
 
   const [previewDocId, setPreviewDocId] = useState<string | null>(() => readStoredPreviewId())
@@ -192,7 +188,6 @@ export default function App() {
           sessionRef.current = null
           setSession(null)
           clearDocumentState()
-          clearDemoLoaded()
         } else if (error instanceof ApiError && error.status === 401) {
           sessionRef.current = null
           setSession(null)
@@ -200,7 +195,6 @@ export default function App() {
           setPrivacyError(null)
           setAuditEvents([])
           clearDocumentState()
-          clearDemoLoaded()
         }
       } finally {
         if (initial && active) setSessionChecked(true)
@@ -467,7 +461,6 @@ export default function App() {
     try {
       await deleteAllData(session.csrf_token)
       clearDocumentState()
-      clearDemoLoaded()
       await refreshPrivacy(session.csrf_token, true)
       show({ tone: 'success', title: 'All data deleted' })
     } catch (error) {
@@ -530,7 +523,6 @@ export default function App() {
       sessionRef.current = null
       setSession(null)
       clearDocumentState()
-      clearDemoLoaded()
       setPrivacy(null)
       setPrivacyError(null)
       setAuditEvents([])
@@ -561,7 +553,6 @@ export default function App() {
       sessionRef.current = null
       setSession(null)
       clearDocumentState()
-      clearDemoLoaded()
       setPrivacy(null)
       setPrivacyError(null)
       setAuditEvents([])
@@ -584,96 +575,6 @@ export default function App() {
     navigate,
     show,
   ])
-
-  const handleLoadSample = useCallback(async (): Promise<boolean> => {
-    if (demoBusy) return false
-    setDemoBusy(true)
-    setApiError(null)
-    try {
-      let activeSession = sessionRef.current
-      let token = activeSession?.csrf_token || ''
-      if (!activeSession) {
-        activeSession = await startPrivateSession('')
-        sessionRef.current = activeSession
-        setSession(activeSession)
-        token = activeSession.csrf_token
-      }
-
-      let version = consentVersion
-      try {
-        const summary = await privacySummary(token)
-        version = summary.consent.policy_version
-        setConsentVersion(version)
-      } catch {
-        // Use the last known consent version; upload will surface any error.
-      }
-
-      const [bankResponse, upiResponse] = await Promise.all([
-        fetch('/demo/sample-bank.xlsx'),
-        fetch('/demo/sample-upi.pdf'),
-      ])
-      if (!bankResponse.ok || !upiResponse.ok) {
-        throw new Error('We could not load the sample files. Please try again.')
-      }
-      const [bankBlob, upiBlob] = await Promise.all([
-        bankResponse.blob(),
-        upiResponse.blob(),
-      ])
-      const bankFile = new File([bankBlob], 'sample-bank.xlsx', {
-        type:
-          bankBlob.type ||
-          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      })
-      const upiFile = new File([upiBlob], 'sample-upi.pdf', {
-        type: upiBlob.type || 'application/pdf',
-      })
-
-      const bankUpload = await uploadDocument(
-        bankFile,
-        'bank_statement',
-        'auto',
-        version,
-        token,
-      )
-      const upiUpload = await uploadDocument(
-        upiFile,
-        'upi_report',
-        'auto',
-        version,
-        token,
-      )
-      await Promise.all([
-        confirmDocument(bankUpload.document.id, token),
-        confirmDocument(upiUpload.document.id, token),
-      ])
-      await createReconciliation(
-        bankUpload.document.id,
-        upiUpload.document.id,
-        2,
-        token,
-      )
-      markDemoLoaded()
-      show({
-        tone: 'success',
-        title: 'Synthetic sample loaded',
-        message: 'Made-up HDFC and Google Pay statements were processed through the normal upload and match flow.',
-      })
-      navigate('/reconcile', { state: { sample: true } })
-      return true
-    } catch (error) {
-      const message =
-        error instanceof ApiError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : 'We could not load the sample data.'
-      setApiError(message)
-      show({ tone: 'danger', title: "Couldn't load the sample", message })
-      return false
-    } finally {
-      setDemoBusy(false)
-    }
-  }, [demoBusy, consentVersion, navigate, show])
 
   if (!sessionChecked) {
     return (
@@ -789,8 +690,6 @@ export default function App() {
                   onStartPrivate={() => void startPrivate()}
                   apiError={apiError}
                   loading={actionLoading}
-                  sampleBusy={demoBusy}
-                  onLoadSample={handleLoadSample}
                 />
               )
             }
