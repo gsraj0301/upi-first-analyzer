@@ -218,8 +218,9 @@ Bank logins/scraping, PIN/OTP, payment initiation, tax filing, investments advic
 
 ### 6.7 Categories
 - **FR-60** System taxonomy (17 categories, `RULES.md §7`) + deterministic keyword rules + user overrides + optional saved user rules; precedence per `RULES.md §7.3`.
-- **FR-61** `PATCH /api/transactions/{id}/category` sets `category_source=user`; optional `save_rule` creates a user keyword rule. Re-runs/recategorisation never overwrite user-set categories.
-- **FR-62** Every categorised transaction stores its evidence in `category_rule` (descriptive system rule like `C-0007 (shopping: flipkart)`, user rule `U-<id>`, `USER-OVERRIDE`, or constants such as `FEE-PRECEDENCE`/`REFUND-TOKEN`) and can show the rule/keyword that assigned it.
+- **FR-61** `PATCH /api/transactions/{id}/category` sets `category_source=user`; optional `save_rule` creates a user keyword rule. Re-runs/recategorisation never overwrite user-set categories (`USER-OVERRIDE` stays sticky).
+- **FR-62** Creating or deleting a user keyword rule re-applies the current rules to existing transactions immediately; non-overridden matching payments are recategorised right away, and the latest run's dashboard category totals are recomputed so the Dashboard reflects current categories without a new reconciliation run.
+- **FR-63** Every categorised transaction stores its evidence in `category_rule` (descriptive system rule like `C-0007 (shopping: flipkart)`, user rule `U-<id>`, `USER-OVERRIDE`, or constants such as `FEE-PRECEDENCE`/`REFUND-TOKEN`) and can show the rule/keyword that assigned it.
 
 ### 6.8 Dashboard, export, privacy
 - **FR-70** Dashboard shows: matched/unmatched counts, open items by reason, fees total & findings, spend by category, subscriptions count + monthly/yearly cost, and run metadata (ruleset/parser versions, window, documents).

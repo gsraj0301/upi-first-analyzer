@@ -241,19 +241,16 @@ Visible labels (no placeholder-only labels), 16 px inputs, errors in `danger` wi
 **4. What you get**
 Four cards with mini screenshots: *Matched* (every payment paired), *Needs a look* (unmatched items, explained), *Bank charges* (fees and GST found), *Where your money goes* (spending by category).
 
-**5. Try it with sample data**
-A button that loads a demo statement pair so people can see real results without uploading anything.
-
-**6. What we store, and what we don't**
+**5. What we store, and what we don't**
 The Privacy Receipt visual, with two short columns: *We read* / *We keep* / *We delete*.
 
-**7. Honest scope**
+**6. Honest scope**
 *Works today with HDFC bank statements and Google Pay. More banks and apps are coming.*
 
-**8. FAQ**
+**7. FAQ**
 Is it safe? Do you ever see my PIN or OTP? Which banks work? How long is my data kept? Can I delete everything? Does AI read my statements?
 
-**9. Footer**
+**8. Footer**
 Privacy notice, security page, contact and grievance email, version of the privacy policy.
 
 ### 10.2 App screens
