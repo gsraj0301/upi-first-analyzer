@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { ChangeEventHandler, ReactNode } from 'react'
 
 export interface CheckboxProps {
@@ -21,31 +22,33 @@ export function Checkbox({
   disabled,
   id,
 }: CheckboxProps) {
-  const checkboxId = id || `checkbox-${Math.random().toString(36).slice(2, 9)}`
+  const generatedId = useId()
+  const checkboxId = id || generatedId
   return (
-    <label
-      className={['flex cursor-pointer items-start gap-3 rounded-card border p-4 transition-colors duration-150 hover:border-primary/50', error ? 'border-danger' : 'border-hisaab-border', className].filter(Boolean).join(' ')}
-    >
-      <input
-        id={checkboxId}
-        type="checkbox"
-        checked={checked}
-        onChange={onChange}
-        disabled={disabled}
-        className="mt-0.5 h-5 w-5 shrink-0 rounded border-hisaab-border accent-primary text-primary focus:ring-1 focus:ring-primary/50"
-      />
-      <div>
-        {label && (
-          <label
-            htmlFor={checkboxId}
-            className="text-sm leading-relaxed text-ink cursor-pointer"
-          >
-            {label}
-          </label>
-        )}
-        {error && <p className="mt-1 text-xs text-danger">{error}</p>}
-        {hint && !error && <p className="mt-1 text-xs text-hisaab-muted">{hint}</p>}
-      </div>
-    </label>
+    <div>
+      <label
+        htmlFor={checkboxId}
+        className={[
+          'flex min-h-[44px] cursor-pointer items-start gap-3 rounded-card border bg-white p-4 transition-colors duration-150 hover:border-brand/40',
+          error ? 'border-danger' : 'border-line',
+          disabled ? 'cursor-not-allowed opacity-60' : '',
+          className,
+        ]
+          .filter(Boolean)
+          .join(' ')}
+      >
+        <input
+          id={checkboxId}
+          type="checkbox"
+          checked={checked}
+          onChange={onChange}
+          disabled={disabled}
+          className="mt-0.5 h-5 w-5 shrink-0 rounded border-line accent-brand"
+        />
+        <span className="text-sm leading-relaxed text-ink">{label}</span>
+      </label>
+      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
+      {hint && !error && <p className="mt-1.5 text-sm text-ink-muted">{hint}</p>}
+    </div>
   )
 }

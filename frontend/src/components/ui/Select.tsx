@@ -9,8 +9,8 @@ export interface SelectProps extends Omit<SelectHTMLAttributes<HTMLSelectElement
 }
 
 const SIZES: Record<string, string> = {
-  sm: 'h-9 px-2.5 text-xs',
-  md: 'h-11 px-3 py-2 text-sm',
+  sm: 'min-h-[44px] px-3 text-sm',
+  md: 'min-h-[48px] px-3.5 text-base',
 }
 
 export function Select({
@@ -26,17 +26,18 @@ export function Select({
   return (
     <div className="w-full">
       {label && (
-        <label htmlFor={selectId} className="mb-1 block text-xs font-medium text-hisaab-muted">
+        <label htmlFor={selectId} className="mb-1.5 block text-sm font-medium text-ink">
           {label}
         </label>
       )}
       <select
         id={selectId}
-        className={`block w-full rounded-control border border-hisaab-border bg-surface-light px-3 ${SIZES[size]} text-ink focus:border-primary focus:ring-1 focus:ring-primary/50 focus:outline-none disabled:bg-hisaab-paper disabled:text-hisaab-muted disabled:cursor-not-allowed ${error ? 'border-danger text-danger' : ''} ${className || ''}`}
+        aria-invalid={error ? true : undefined}
+        className={`block w-full rounded-control border border-line bg-white py-2 text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink-muted ${SIZES[size]} ${error ? 'border-danger' : ''} ${className || ''}`}
         {...props}
       />
-      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
-      {hint && !error && <p className="mt-1 text-xs text-hisaab-muted">{hint}</p>}
+      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
+      {hint && !error && <p className="mt-1.5 text-sm text-ink-muted">{hint}</p>}
     </div>
   )
 }

@@ -1,28 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  Alert,
-  Button,
-  Card,
-  CardBody,
-  CardHeader,
-  CardTitle,
-  Dialog,
-  Input,
-  Spinner,
-  useToast,
-} from './components/ui'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import LandingPage from './components/LandingPage'
 import UploadView from './components/UploadView'
-import TermsView from './components/TermsView'
+import PreviewView from './components/PreviewView'
+import ReconcileView from './components/ReconcileView'
 import CategoriesView from './components/CategoriesView'
-import DashboardView from './components/DashboardView'
+import PrivacyCentre from './components/PrivacyCentre'
 import PrivacyView from './components/PrivacyView'
 import SecurityView from './components/SecurityView'
-import ReconcileView from './components/ReconcileView'
+import TermsView from './components/TermsView'
 import {
   ApiError,
+  confirmDocument,
+  createReconciliation,
+  deleteAccount,
+  deleteAllData,
+  deleteDocument,
   getAudit,
   getDocument,
   getMe,
@@ -33,171 +29,316 @@ import {
   privacySummary,
   registerAccount,
   startPrivateSession,
-  confirmDocument,
-  deleteDocument,
-  deleteAllData,
-  deleteAccount,
-  type DocumentRow,
-  type IssuesSummary,
-  type PrivacySummary,
-  type RowCheck,
-  type SessionState,
-  type DocumentSummary,
-  type PrivacyReceipt,
+  uploadDocument,
   type AuditEvent,
+  type DocumentRow,
+  type DocumentSummary,
+  type IssuesSummary,
+  type PrivacyReceipt,
+  type PrivacySummary,
+  type SessionState,
   type UploadResponse,
 } from './lib/api'
-import { formatDate, capitalize } from './lib/format'
+import { Alert, Button, Dialog, Input, Skeleton, Spinner, useToast } from './components/ui'
+import { clearDemoLoaded, markDemoLoaded } from './lib/demo'
 
-type View =
-  | 'landing'
-  | 'upload'
-  | 'preview'
-  | 'reconcile'
-  | 'dashboard'
-  | 'categories'
-  | 'privacy'
-  | 'privacy-notice'
-  | 'security'
-  | 'terms'
+const DashboardView = lazy(() => import('./components/DashboardView'))
 
-const BALANCE_BADGE_CONFIG: Record<string, { color: string; bg: string }> = {
-  ok: { color: 'text-success', bg: 'bg-success-tint' },
-  mismatch: { color: 'text-danger', bg: 'bg-danger-tint' },
-  unverified: { color: 'text-warning', bg: 'bg-warning-tint' },
-  not_applicable: { color: 'text-muted', bg: 'bg-surface' },
+const EMPTY_ISSUES: IssuesSummary = {
+  errors: 0,
+  warnings: 0,
+  flagged_rows: 0,
+  total_rows: 0,
+  balance_chain: 'not_applicable',
 }
 
-function balanceChainBadge(status: string) {
-  const style = BALANCE_BADGE_CONFIG[status] || BALANCE_BADGE_CONFIG.not_applicable
+const PREVIEW_STORAGE_KEY = 'hisaab_preview_document'
+
+function readStoredPreviewId(): string | null {
+  try {
+    return sessionStorage.getItem(PREVIEW_STORAGE_KEY)
+  } catch {
+    return null
+  }
+}
+
+function storePreviewId(id: string | null) {
+  try {
+    if (id) sessionStorage.setItem(PREVIEW_STORAGE_KEY, id)
+    else sessionStorage.removeItem(PREVIEW_STORAGE_KEY)
+  } catch {
+    // Storage can be unavailable in private browsing; in-memory state still works.
+  }
+}
+
+function PreviewSkeleton() {
   return (
-    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${style.color} ${style.bg}`}>
-      {capitalize(status.replace(/_/g, ' '))}
-    </span>
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
+      <Skeleton className="h-4 w-24" />
+      <Skeleton className="mt-3 h-10 w-64 max-w-full" />
+      <Skeleton className="mt-6 h-28 w-full rounded-card" />
+      <div className="mt-6 space-y-4">
+        {[0, 1, 2].map((item) => (
+          <Skeleton key={item} className="h-44 w-full rounded-card" />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function RouteSkeleton({ label }: { label: string }) {
+  return (
+    <div className="mx-auto max-w-page px-4 py-14 sm:px-6" aria-live="polite">
+      <Spinner className="text-brand" />
+      <p className="mt-3 text-sm text-ink-muted">{label}</p>
+    </div>
   )
 }
 
 export default function App() {
+  const navigate = useNavigate()
+  const location = useLocation()
   const { show } = useToast()
-  const [view, setView] = useState<View>('landing')
+
   const [session, setSession] = useState<SessionState | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [sessionChecked, setSessionChecked] = useState(false)
+  const [actionLoading, setActionLoading] = useState(false)
+  const [demoBusy, setDemoBusy] = useState(false)
   const [apiError, setApiError] = useState<string | null>(null)
-  const [documentId, setDocumentId] = useState<string | null>(null)
+
+  const [previewDocId, setPreviewDocId] = useState<string | null>(() => readStoredPreviewId())
+  const [previewReloadKey, setPreviewReloadKey] = useState(0)
   const [documentSummary, setDocumentSummary] = useState<DocumentSummary | null>(null)
   const [rows, setRows] = useState<DocumentRow[]>([])
-  const [issues, setIssues] = useState<IssuesSummary>({
-    errors: 0,
-    warnings: 0,
-    flagged_rows: 0,
-    total_rows: 0,
-    balance_chain: 'not_applicable',
-  })
+  const [issues, setIssues] = useState<IssuesSummary>(EMPTY_ISSUES)
   const [receipt, setReceipt] = useState<PrivacyReceipt | null>(null)
-  const [privacy, setPrivacy] = useState<PrivacySummary | null>(null)
-  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([])
-  const [consentVersion, setConsentVersion] = useState('2026-12-27')
   const [editingRowId, setEditingRowId] = useState<string | null>(null)
   const [edits, setEdits] = useState<Record<string, string>>({})
-  // Dialog state (replaces window.confirm / window.prompt)
-  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<string | null>(null)
-  const [deleteAccountPassword, setDeleteAccountPassword] = useState('')
-  const [deleteAccountDialog, setDeleteAccountDialog] = useState(false)
 
-  const csrf = session?.csrf_token || ''
+  const [privacy, setPrivacy] = useState<PrivacySummary | null>(null)
+  const [privacyError, setPrivacyError] = useState<string | null>(null)
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([])
+  const [consentVersion, setConsentVersion] = useState('2026-12-27')
+
+  const [confirmDeleteTarget, setConfirmDeleteTarget] = useState<string | null>(null)
+  const [deleteAccountDialog, setDeleteAccountDialog] = useState(false)
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('')
 
   const sessionRef = useRef<SessionState | null>(null)
   sessionRef.current = session
 
-  const navigate = useCallback((next: string) => setView(next as View), [])
+  const clearDocumentState = useCallback(() => {
+    setPreviewDocId(null)
+    storePreviewId(null)
+    setDocumentSummary(null)
+    setRows([])
+    setIssues(EMPTY_ISSUES)
+    setReceipt(null)
+    setEditingRowId(null)
+    setEdits({})
+  }, [])
 
+  const refreshPrivacy = useCallback(
+    async (token: string, silent = false) => {
+      if (!token) return
+      if (!silent) {
+        setActionLoading(true)
+        setPrivacyError(null)
+      }
+      try {
+        const summary = await privacySummary(token)
+        setPrivacy(summary)
+        setPrivacyError(null)
+        setConsentVersion(summary.consent.policy_version)
+        try {
+          const audit = await getAudit(token, 50)
+          setAuditEvents(audit.events)
+        } catch {
+          setAuditEvents([])
+        }
+      } catch (error) {
+        const message =
+          error instanceof ApiError ? error.message : 'We could not load your privacy summary.'
+        setPrivacyError(message)
+        setApiError(message)
+        show({ tone: 'danger', title: 'Privacy centre did not load', message })
+      } finally {
+        if (!silent) setActionLoading(false)
+      }
+    },
+    [show],
+  )
+
+  // Check for an existing session once, then poll quietly without disturbing the user.
   useEffect(() => {
     let active = true
-    const load = async () => {
-      setLoading(true)
+    const load = async (initial: boolean) => {
       try {
         const data = await getMe(sessionRef.current?.csrf_token || '')
-        if (active) {
-          const hadSession = sessionRef.current
-          setSession(data)
-          // Only navigate to Upload on initial session establishment,
-          // never on subsequent polls — that would kick the user out of
-          // Dashboard / Reconcile / Categories mid-session.
-          if (!hadSession && data) setView('upload')
+        if (!active) return
+        sessionRef.current = data
+        setSession((prev) =>
+          prev &&
+          prev.mode === data.mode &&
+          prev.expires_at === data.expires_at &&
+          prev.csrf_token === data.csrf_token &&
+          prev.user?.email === data.user?.email
+            ? prev
+            : data,
+        )
+      } catch (error) {
+        if (!active) return
+        if (initial) {
+          sessionRef.current = null
+          setSession(null)
+          clearDocumentState()
+          clearDemoLoaded()
+        } else if (error instanceof ApiError && error.status === 401) {
+          sessionRef.current = null
+          setSession(null)
+          setPrivacy(null)
+          setPrivacyError(null)
+          setAuditEvents([])
+          clearDocumentState()
+          clearDemoLoaded()
         }
-      } catch {
-        // Poll failures must not clobber a live session; individual
-        // API calls surface their own errors where they occur.
       } finally {
-        if (active) setLoading(false)
+        if (initial && active) setSessionChecked(true)
       }
     }
-    load()
-    const timer = setInterval(load, 30 * 1000)
+    void load(true)
+    const timer = setInterval(() => void load(false), 30 * 1000)
     return () => {
       active = false
       clearInterval(timer)
     }
-  }, [])
+  }, [clearDocumentState])
 
+  // Clear a page-level error once the user moves to another screen.
   useEffect(() => {
-    let active = true
-    const loadDocument = async () => {
-      if (view !== 'preview' || !documentId || documentSummary?.id === documentId || !session) return
-      setLoading(true)
-      try {
-        const document = await getDocument(documentId, session.csrf_token)
-        const rowList = await listRows(documentId, null, session.csrf_token)
-        if (active) {
-          setDocumentSummary(document.document)
-          setRows(rowList.rows)
-          setIssues(document.issues_summary)
-        }
-      } catch (error) {
-        setApiError(error instanceof ApiError ? error.message : 'Could not reload document.')
-      } finally {
-        if (active) setLoading(false)
-      }
+    setApiError(null)
+    if (location.pathname !== '/privacy-centre') {
+      setPrivacyError(null)
     }
-    void loadDocument()
+  }, [location.pathname])
+
+  // Keep the consent version used by uploads in step with the server.
+  useEffect(() => {
+    if (!session) return
+    let active = true
+    privacySummary(session.csrf_token)
+      .then((summary) => {
+        if (active) setConsentVersion(summary.consent.policy_version)
+      })
+      .catch(() => {
+        // Upload falls back to the default version; individual actions surface their own errors.
+      })
     return () => {
       active = false
     }
-  }, [view, documentId, documentSummary, session])
+  }, [session])
+
+  // Load privacy details when entering the privacy centre.
+  useEffect(() => {
+    if (!session || location.pathname !== '/privacy-centre') return
+    void refreshPrivacy(session.csrf_token)
+  }, [location.pathname, session, refreshPrivacy])
+
+  // Reload an open preview after a page refresh, or when opened from the privacy centre.
+  useEffect(() => {
+    if (location.pathname !== '/preview' || !session || !previewDocId) return
+    if (documentSummary?.id === previewDocId) return
+    let active = true
+    setApiError(null)
+    const loadPreview = async () => {
+      try {
+        const [document, rowList] = await Promise.all([
+          getDocument(previewDocId, session.csrf_token),
+          listRows(previewDocId, null, session.csrf_token),
+        ])
+        if (!active) return
+        setDocumentSummary(document.document)
+        setIssues(document.issues_summary)
+        setRows(rowList.rows)
+        setReceipt(null)
+        setEditingRowId(null)
+        setEdits({})
+      } catch (error) {
+        if (!active) return
+        setApiError(
+          error instanceof ApiError
+            ? error.message
+            : 'We could not open that document. It may have expired or been deleted.',
+        )
+      }
+    }
+    void loadPreview()
+    return () => {
+      active = false
+    }
+  }, [
+    location.pathname,
+    session,
+    previewDocId,
+    documentSummary?.id,
+    previewReloadKey,
+  ])
 
   const startPrivate = useCallback(async () => {
-    setLoading(true)
+    if (actionLoading) return
+    setActionLoading(true)
     setApiError(null)
     try {
       const data = await startPrivateSession('')
+      sessionRef.current = data
       setSession(data)
-      setView('upload')
+      navigate('/upload')
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Could not start a private session. Try again.'
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : 'We could not start a private session. Please try again.'
       setApiError(message)
-      show({ tone: 'danger', title: 'Session failed', message })
+      show({ tone: 'danger', title: "Couldn't start a session", message })
     } finally {
-      setLoading(false)
+      setActionLoading(false)
     }
-  }, [show])
+  }, [actionLoading, navigate, show])
 
-  const handleUploaded = useCallback((response: UploadResponse) => {
-    setDocumentId(response.document.id)
-    setDocumentSummary(response.document)
-    setRows(response.rows)
-    setIssues(response.issues_summary)
-    setReceipt(response.privacy_receipt)
-    setView('preview')
-    show({ tone: 'success', title: 'Statement read', message: 'Your file was processed in memory and never stored.' })
-  }, [show])
+  const handleUploaded = useCallback(
+    (response: UploadResponse) => {
+      setApiError(null)
+      setPreviewDocId(response.document.id)
+      storePreviewId(response.document.id)
+      setDocumentSummary(response.document)
+      setRows(response.rows)
+      setIssues(response.issues_summary)
+      setReceipt(response.privacy_receipt)
+      setEditingRowId(null)
+      setEdits({})
+      navigate('/preview')
+      show({
+        tone: 'success',
+        title: 'Statement read',
+        message: 'Your file was processed in memory and never stored.',
+      })
+    },
+    [navigate, show],
+  )
 
   const handleSaveRow = useCallback(
     async (rowId: string) => {
-      if (!documentId || !session) return
-      setLoading(true)
+      if (!previewDocId || !session) return
+      setActionLoading(true)
+      setApiError(null)
       try {
-        const response = await patchRow(documentId, rowId, { cells: edits }, session.csrf_token)
-        const rowList = await listRows(documentId, null, session.csrf_token)
+        const response = await patchRow(
+          previewDocId,
+          rowId,
+          { cells: edits },
+          session.csrf_token,
+        )
+        const rowList = await listRows(previewDocId, null, session.csrf_token)
         setDocumentSummary(response.document)
         setRows(rowList.rows)
         setIssues(response.issues_summary)
@@ -205,195 +346,206 @@ export default function App() {
         setEdits({})
         show({ tone: 'success', title: 'Row saved' })
       } catch (error) {
-        const message = error instanceof ApiError ? error.message : 'Could not save row.'
+        const message = error instanceof ApiError ? error.message : 'We could not save that row.'
         setApiError(message)
         show({ tone: 'danger', title: 'Save failed', message })
       } finally {
-        setLoading(false)
+        setActionLoading(false)
       }
     },
-    [documentId, session, edits, show]
+    [previewDocId, session, edits, show],
   )
 
   const handleSkipRow = useCallback(
     async (rowId: string) => {
-      if (!documentId || !session) return
-      setLoading(true)
+      if (!previewDocId || !session) return
+      setActionLoading(true)
+      setApiError(null)
       try {
-        const response = await patchRow(documentId, rowId, { status: 'skipped' }, session.csrf_token)
-        const rowList = await listRows(documentId, null, session.csrf_token)
+        const response = await patchRow(
+          previewDocId,
+          rowId,
+          { status: 'skipped' },
+          session.csrf_token,
+        )
+        const rowList = await listRows(previewDocId, null, session.csrf_token)
         setDocumentSummary(response.document)
         setRows(rowList.rows)
         setIssues(response.issues_summary)
-        setConfirmDeleteTarget(null)
+        show({ tone: 'success', title: 'Row skipped', message: 'It will be left out of matching.' })
       } catch (error) {
-        const message = error instanceof ApiError ? error.message : 'Could not skip row.'
+        const message = error instanceof ApiError ? error.message : 'We could not skip that row.'
         setApiError(message)
         show({ tone: 'danger', title: 'Skip failed', message })
       } finally {
-        setLoading(false)
+        setActionLoading(false)
       }
     },
-    [documentId, session, show]
+    [previewDocId, session, show],
   )
 
   const handleConfirm = useCallback(async () => {
-    if (!documentId || !session) return
-    if (issues.errors > 0) return
-    setLoading(true)
+    if (!previewDocId || !session || issues.errors > 0) return
+    setActionLoading(true)
+    setApiError(null)
     try {
-      const response = await confirmDocument(documentId, session.csrf_token)
-      const rowList = await listRows(documentId, null, session.csrf_token)
+      const response = await confirmDocument(previewDocId, session.csrf_token)
+      const rowList = await listRows(previewDocId, null, session.csrf_token)
       setDocumentSummary(response.document)
       setRows(rowList.rows)
       setIssues(response.issues_summary)
-      show({ tone: 'success', title: 'Document confirmed' })
+      show({ tone: 'success', title: 'Statement confirmed' })
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Could not confirm document.'
+      const message =
+        error instanceof ApiError ? error.message : 'We could not confirm that document.'
       setApiError(message)
       show({ tone: 'danger', title: 'Confirm failed', message })
     } finally {
-      setLoading(false)
+      setActionLoading(false)
     }
-  }, [documentId, session, issues.errors, show])
+  }, [previewDocId, session, issues.errors, show])
 
-  const handleDeleteDocument = useCallback(
-    async (targetId?: string) => {
-      const id = targetId || documentId
-      if (!id || !session) return
-      setConfirmDeleteTarget(id)
-    },
-    [documentId, session]
-  )
+  const requestDeleteDocument = useCallback((documentId: string) => {
+    setConfirmDeleteTarget(documentId)
+  }, [])
 
   const executeDeleteDocument = useCallback(async () => {
-    const id = confirmDeleteTarget || documentId
-    if (!id || !session) return
-    setLoading(true)
+    const target = confirmDeleteTarget
+    if (!target || !session) return
+    setActionLoading(true)
     try {
-      await deleteDocument(id, session.csrf_token)
-      setDocumentId(null)
-      setDocumentSummary(null)
-      setRows([])
-      setIssues({ errors: 0, warnings: 0, flagged_rows: 0, total_rows: 0, balance_chain: 'not_applicable' })
-      setReceipt(null)
+      await deleteDocument(target, session.csrf_token, true)
+      const wasOpen = previewDocId === target || documentSummary?.id === target
+      if (wasOpen) {
+        clearDocumentState()
+        if (location.pathname === '/preview') navigate('/upload')
+      }
       setConfirmDeleteTarget(null)
-      setView('upload')
+      if (privacy) void refreshPrivacy(session.csrf_token, true)
       show({ tone: 'success', title: 'Document deleted' })
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Could not delete document.'
+      const message =
+        error instanceof ApiError ? error.message : 'We could not delete that document.'
       setApiError(message)
       show({ tone: 'danger', title: 'Delete failed', message })
     } finally {
-      setLoading(false)
+      setActionLoading(false)
     }
-  }, [confirmDeleteTarget, documentId, session, show])
+  }, [
+    confirmDeleteTarget,
+    session,
+    previewDocId,
+    documentSummary?.id,
+    clearDocumentState,
+    location.pathname,
+    navigate,
+    privacy,
+    refreshPrivacy,
+    show,
+  ])
 
-  const loadPrivacy = useCallback(async () => {
-    if (!session) return
-    setLoading(true)
-    try {
-      const summary = await privacySummary(session.csrf_token)
-      setPrivacy(summary)
-      setConsentVersion(summary.consent.policy_version)
-      try {
-        const audit = await getAudit(session.csrf_token, 50)
-        setAuditEvents(audit.events)
-      } catch {
-        setAuditEvents([])
-      }
-    } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Could not load privacy summary.'
-      setApiError(message)
-      show({ tone: 'danger', title: 'Privacy load failed', message })
-    } finally {
-      setLoading(false)
-    }
-  }, [session, show])
+  const handleOpenDocument = useCallback(
+    (documentId: string) => {
+      setApiError(null)
+      setDocumentSummary(null)
+      setRows([])
+      setIssues(EMPTY_ISSUES)
+      setReceipt(null)
+      setEditingRowId(null)
+      setEdits({})
+      setPreviewDocId(documentId)
+      storePreviewId(documentId)
+      navigate('/preview')
+    },
+    [navigate],
+  )
 
   const handleDeleteAll = useCallback(async () => {
     if (!session) return
-    setLoading(true)
+    setActionLoading(true)
+    setApiError(null)
     try {
       await deleteAllData(session.csrf_token)
-      setDocumentId(null)
-      setDocumentSummary(null)
-      setRows([])
-      setIssues({ errors: 0, warnings: 0, flagged_rows: 0, total_rows: 0, balance_chain: 'not_applicable' })
-      setReceipt(null)
-      await loadPrivacy()
+      clearDocumentState()
+      clearDemoLoaded()
+      await refreshPrivacy(session.csrf_token, true)
       show({ tone: 'success', title: 'All data deleted' })
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Could not delete data.'
+      const message = error instanceof ApiError ? error.message : 'We could not delete your data.'
       setApiError(message)
       show({ tone: 'danger', title: 'Delete failed', message })
     } finally {
-      setLoading(false)
+      setActionLoading(false)
     }
-  }, [session, loadPrivacy, show])
+  }, [session, clearDocumentState, refreshPrivacy, show])
 
   const handleRegister = useCallback(
     async (email: string, password: string) => {
-      setLoading(true)
+      setActionLoading(true)
       setApiError(null)
       try {
         const data = await registerAccount(email, password, session?.csrf_token || '')
+        sessionRef.current = data
         setSession(data)
-        setView('privacy')
+        await refreshPrivacy(data.csrf_token, true)
         show({ tone: 'success', title: 'Account created' })
       } catch (error) {
-        const message = error instanceof ApiError ? error.message : 'Could not create account.'
+        const message =
+          error instanceof ApiError ? error.message : 'We could not create that account.'
         setApiError(message)
-        show({ tone: 'danger', title: 'Register failed', message })
+        show({ tone: 'danger', title: 'Account not created', message })
       } finally {
-        setLoading(false)
+        setActionLoading(false)
       }
     },
-    [session, show]
+    [session, refreshPrivacy, show],
   )
 
   const handleLogin = useCallback(
     async (email: string, password: string) => {
-      setLoading(true)
+      setActionLoading(true)
       setApiError(null)
       try {
         const data = await loginAccount(email, password, session?.csrf_token || '')
+        sessionRef.current = data
         setSession(data)
-        setView('privacy')
+        await refreshPrivacy(data.csrf_token, true)
         show({ tone: 'success', title: 'Signed in' })
       } catch (error) {
-        const message = error instanceof ApiError ? error.message : 'Could not sign in.'
+        const message = error instanceof ApiError ? error.message : 'We could not sign you in.'
         setApiError(message)
-        show({ tone: 'danger', title: 'Login failed', message })
+        show({ tone: 'danger', title: 'Sign in failed', message })
       } finally {
-        setLoading(false)
+        setActionLoading(false)
       }
     },
-    [session, show]
+    [session, refreshPrivacy, show],
   )
 
   const handleLogout = useCallback(async () => {
     if (!session) return
-    setLoading(true)
+    setActionLoading(true)
     try {
       await logout(session.csrf_token)
+      sessionRef.current = null
       setSession(null)
-      setDocumentId(null)
-      setDocumentSummary(null)
-      setRows([])
-      setIssues({ errors: 0, warnings: 0, flagged_rows: 0, total_rows: 0, balance_chain: 'not_applicable' })
-      setReceipt(null)
+      clearDocumentState()
+      clearDemoLoaded()
       setPrivacy(null)
-      setView('landing')
-      show({ tone: 'success', title: 'Signed out' })
+      setPrivacyError(null)
+      setAuditEvents([])
+      setApiError(null)
+      navigate('/')
+      show({ tone: 'success', title: 'Session ended', message: 'Your session data was deleted.' })
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Could not sign out.'
+      const message =
+        error instanceof ApiError ? error.message : 'We could not end the session. Try again.'
       setApiError(message)
-      show({ tone: 'danger', title: 'Logout failed', message })
+      show({ tone: 'danger', title: 'Could not end session', message })
     } finally {
-      setLoading(false)
+      setActionLoading(false)
     }
-  }, [session, show])
+  }, [session, clearDocumentState, navigate, show])
 
   const handleDeleteAccount = useCallback(() => {
     if (!session) return
@@ -403,624 +555,409 @@ export default function App() {
 
   const executeDeleteAccount = useCallback(async () => {
     if (!session) return
-    setLoading(true)
+    setActionLoading(true)
     try {
       await deleteAccount(deleteAccountPassword, session.csrf_token)
+      sessionRef.current = null
       setSession(null)
-      setDocumentId(null)
-      setDocumentSummary(null)
-      setRows([])
-      setIssues({ errors: 0, warnings: 0, flagged_rows: 0, total_rows: 0, balance_chain: 'not_applicable' })
-      setReceipt(null)
+      clearDocumentState()
+      clearDemoLoaded()
       setPrivacy(null)
+      setPrivacyError(null)
+      setAuditEvents([])
       setDeleteAccountDialog(false)
       setDeleteAccountPassword('')
-      setView('landing')
+      navigate('/')
       show({ tone: 'success', title: 'Account deleted' })
     } catch (error) {
-      const message = error instanceof ApiError ? error.message : 'Could not delete account.'
+      const message =
+        error instanceof ApiError ? error.message : 'We could not delete that account.'
       setApiError(message)
       show({ tone: 'danger', title: 'Delete failed', message })
     } finally {
-      setLoading(false)
+      setActionLoading(false)
     }
-  }, [session, deleteAccountPassword, show])
+  }, [
+    session,
+    deleteAccountPassword,
+    clearDocumentState,
+    navigate,
+    show,
+  ])
 
-  const trustBack = session ? 'privacy' : 'landing'
+  const handleLoadSample = useCallback(async (): Promise<boolean> => {
+    if (demoBusy) return false
+    setDemoBusy(true)
+    setApiError(null)
+    try {
+      let activeSession = sessionRef.current
+      let token = activeSession?.csrf_token || ''
+      if (!activeSession) {
+        activeSession = await startPrivateSession('')
+        sessionRef.current = activeSession
+        setSession(activeSession)
+        token = activeSession.csrf_token
+      }
 
-  if (loading && !session) {
+      let version = consentVersion
+      try {
+        const summary = await privacySummary(token)
+        version = summary.consent.policy_version
+        setConsentVersion(version)
+      } catch {
+        // Use the last known consent version; upload will surface any error.
+      }
+
+      const [bankResponse, upiResponse] = await Promise.all([
+        fetch('/demo/sample-bank.xlsx'),
+        fetch('/demo/sample-upi.pdf'),
+      ])
+      if (!bankResponse.ok || !upiResponse.ok) {
+        throw new Error('We could not load the sample files. Please try again.')
+      }
+      const [bankBlob, upiBlob] = await Promise.all([
+        bankResponse.blob(),
+        upiResponse.blob(),
+      ])
+      const bankFile = new File([bankBlob], 'sample-bank.xlsx', {
+        type:
+          bankBlob.type ||
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      })
+      const upiFile = new File([upiBlob], 'sample-upi.pdf', {
+        type: upiBlob.type || 'application/pdf',
+      })
+
+      const bankUpload = await uploadDocument(
+        bankFile,
+        'bank_statement',
+        'auto',
+        version,
+        token,
+      )
+      const upiUpload = await uploadDocument(
+        upiFile,
+        'upi_report',
+        'auto',
+        version,
+        token,
+      )
+      await Promise.all([
+        confirmDocument(bankUpload.document.id, token),
+        confirmDocument(upiUpload.document.id, token),
+      ])
+      await createReconciliation(
+        bankUpload.document.id,
+        upiUpload.document.id,
+        2,
+        token,
+      )
+      markDemoLoaded()
+      show({
+        tone: 'success',
+        title: 'Synthetic sample loaded',
+        message: 'Made-up HDFC and Google Pay statements were processed through the normal upload and match flow.',
+      })
+      navigate('/reconcile', { state: { sample: true } })
+      return true
+    } catch (error) {
+      const message =
+        error instanceof ApiError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : 'We could not load the sample data.'
+      setApiError(message)
+      show({ tone: 'danger', title: "Couldn't load the sample", message })
+      return false
+    } finally {
+      setDemoBusy(false)
+    }
+  }, [demoBusy, consentVersion, navigate, show])
+
+  if (!sessionChecked) {
     return (
-      <main id="main-content" className="flex min-h-screen flex-col bg-surface text-ink">
-        <Navbar session={null} currentView="landing" onNavigate={navigate} onStartPrivate={startPrivate} onLogout={handleLogout} />
-        <div className="flex flex-1 items-center justify-center p-6">
-          <Spinner className="text-success" />
-          <p className="ml-2 animate-pulse text-sm text-muted">Starting your private session…</p>
-        </div>
-        <Footer onNavigate={navigate} />
-      </main>
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 bg-paper p-6 text-center text-ink">
+        <Spinner size="lg" className="text-brand" />
+        <p className="font-display text-xl font-semibold text-ink">Waking up the server…</p>
+        <p className="max-w-sm text-sm text-ink-muted">
+          If Hisaab has been idle, this can take a few seconds.
+        </p>
+      </div>
     )
   }
 
+  const requireSession = (element: ReactNode) =>
+    session ? element : <Navigate to="/" replace />
+
+  const previewRoute = () => {
+    if (!session) return <Navigate to="/" replace />
+    if (previewDocId && documentSummary?.id !== previewDocId) {
+      if (apiError) {
+        return (
+          <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+            <Alert tone="danger" title="We couldn't open that statement">
+              <p>{apiError}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setApiError(null)
+                    setPreviewReloadKey((value) => value + 1)
+                  }}
+                >
+                  Try again
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    clearDocumentState()
+                    navigate('/upload')
+                  }}
+                >
+                  Upload a statement
+                </Button>
+              </div>
+            </Alert>
+          </div>
+        )
+      }
+      return <PreviewSkeleton />
+    }
+    if (!documentSummary) {
+      return (
+        <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6">
+          <div className="rounded-card border border-dashed border-line bg-ruled-paper p-8 text-center">
+            <p className="font-display text-xl font-semibold text-ink">
+              No statement is open right now
+            </p>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-ink-muted">
+              Upload a statement to check the rows we read, or open a saved document from the
+              Privacy centre.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <Button onClick={() => navigate('/upload')}>Upload a statement</Button>
+              <Button variant="outline" onClick={() => navigate('/privacy-centre')}>
+                Privacy centre
+              </Button>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    return (
+      <PreviewView
+        documentSummary={documentSummary}
+        issues={issues}
+        rows={rows}
+        receipt={receipt}
+        apiError={apiError}
+        loading={actionLoading}
+        editingRowId={editingRowId}
+        edits={edits}
+        setEditingRowId={setEditingRowId}
+        setEdits={setEdits}
+        onSaveRow={(rowId) => void handleSaveRow(rowId)}
+        onSkipRow={handleSkipRow}
+        onConfirm={() => void handleConfirm()}
+        onRequestDelete={() => requestDeleteDocument(documentSummary.id)}
+      />
+    )
+  }
+
+  const trustBack = session ? '/privacy-centre' : '/'
+
   return (
-    <main id="main-content" className="flex min-h-screen flex-col bg-surface text-ink">
+    <div className="flex min-h-screen flex-col bg-paper text-ink">
       <Navbar
         session={session}
-        currentView={view}
-        onNavigate={navigate}
-        onStartPrivate={startPrivate}
-        onLogout={handleLogout}
+        onStartPrivate={() => void startPrivate()}
+        onLogout={() => void handleLogout()}
       />
 
-      <div className="flex-1">
-        {view === 'landing' && !session && (
-          <LandingPage onStartPrivate={startPrivate} apiError={apiError} loading={loading} />
-        )}
-
-        {session && view === 'upload' && (
-          <UploadView
-            csrf={csrf}
-            consentVersion={consentVersion}
-            onUploaded={handleUploaded}
-            onNavigate={navigate}
+      <main id="main-content" className="flex-1">
+        <Routes>
+          <Route
+            path="/"
+            element={
+              session ? (
+                <Navigate to="/upload" replace />
+              ) : (
+                <LandingPage
+                  onStartPrivate={() => void startPrivate()}
+                  apiError={apiError}
+                  loading={actionLoading}
+                  sampleBusy={demoBusy}
+                  onLoadSample={handleLoadSample}
+                />
+              )
+            }
           />
-        )}
 
-        {session && view === 'preview' && documentSummary && (
-          <PreviewContent
-            documentSummary={documentSummary}
-            issues={issues}
-            rows={rows}
-            receipt={receipt}
-            apiError={apiError}
-            balanceChainBadge={balanceChainBadge}
-            setEditingRowId={setEditingRowId}
-            setEdits={setEdits}
-            confirmDeleteTarget={confirmDeleteTarget}
-            editingRowId={editingRowId}
-            edits={edits}
-            loading={loading}
-            handleSaveRow={handleSaveRow}
-            handleSkipRow={handleSkipRow}
-            handleConfirm={handleConfirm}
-            handleDeleteDocument={handleDeleteDocument}
-            setView={navigate}
+          <Route
+            path="/upload"
+            element={requireSession(
+              session ? (
+                <UploadView
+                  csrf={session.csrf_token}
+                  consentVersion={consentVersion}
+                  onUploaded={handleUploaded}
+                />
+              ) : null,
+            )}
           />
-        )}
 
-        {session && view === 'reconcile' && <ReconcileView csrf={csrf} />}
+          <Route path="/preview" element={previewRoute()} />
 
-        {session && view === 'dashboard' && <DashboardView csrf={csrf} onNavigate={navigate} />}
-
-        {session && view === 'categories' && <CategoriesView csrf={csrf} />}
-
-        {session && view === 'privacy' && (
-          <PrivacyCentre
-            privacy={privacy}
-            apiError={apiError}
-            session={session}
-            handleDeleteDocument={handleDeleteDocument}
-            handleDeleteAll={handleDeleteAll}
-            loading={loading}
-            handleRegister={handleRegister}
-            handleLogin={handleLogin}
-            handleLogout={handleLogout}
-            handleDeleteAccount={handleDeleteAccount}
-            auditEvents={auditEvents}
-            setView={navigate}
+          <Route
+            path="/reconcile"
+            element={requireSession(session ? <ReconcileView csrf={session.csrf_token} /> : null)}
           />
-        )}
 
-        {view === 'privacy-notice' && <PrivacyView csrf={csrf} onBack={() => navigate(trustBack)} />}
+          <Route
+            path="/dashboard"
+            element={requireSession(
+              session ? (
+                <Suspense fallback={<RouteSkeleton label="Loading your dashboard…" />}>
+                  <DashboardView csrf={session.csrf_token} />
+                </Suspense>
+              ) : null,
+            )}
+          />
 
-        {view === 'security' && <SecurityView onBack={() => navigate(trustBack)} />}
+          <Route
+            path="/categories"
+            element={requireSession(
+              session ? <CategoriesView csrf={session.csrf_token} /> : null,
+            )}
+          />
 
-        {view === 'terms' && <TermsView onBack={() => navigate(trustBack)} />}
-      </div>
+          <Route
+            path="/privacy-centre"
+            element={requireSession(
+              session ? (
+                <PrivacyCentre
+                  privacy={privacy}
+                  auditEvents={auditEvents}
+                  session={session}
+                  apiError={privacyError}
+                  loading={actionLoading || (!privacy && !privacyError)}
+                  onRefresh={() => void refreshPrivacy(session.csrf_token)}
+                  onOpenDocument={handleOpenDocument}
+                  onDeleteDocument={requestDeleteDocument}
+                  onDeleteAll={handleDeleteAll}
+                  onRegister={handleRegister}
+                  onLogin={handleLogin}
+                  onLogout={() => void handleLogout()}
+                  onDeleteAccount={handleDeleteAccount}
+                />
+              ) : null,
+            )}
+          />
 
-      <Footer onNavigate={navigate} />
+          <Route
+            path="/privacy"
+            element={
+              <PrivacyView
+                csrf={session?.csrf_token || ''}
+                onBack={() => navigate(trustBack)}
+              />
+            }
+          />
+          <Route
+            path="/security"
+            element={<SecurityView onBack={() => navigate(trustBack)} />}
+          />
+          <Route path="/terms" element={<TermsView onBack={() => navigate(trustBack)} />} />
+          <Route
+            path="*"
+            element={
+              <div className="mx-auto max-w-page px-4 py-20 text-center sm:px-6">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                  Not found
+                </p>
+                <h1 className="mt-2 font-display text-3xl font-semibold text-ink">
+                  That page doesn't exist
+                </h1>
+                <p className="mx-auto mt-3 max-w-md text-sm text-ink-muted">
+                  The link may be old, or the page may have moved.
+                </p>
+                <Link
+                  to={session ? '/upload' : '/'}
+                  className="mt-6 inline-flex min-h-[44px] items-center justify-center rounded-control bg-brand px-4 text-sm font-semibold text-white transition-colors duration-150 hover:bg-brand-deep"
+                >
+                  {session ? 'Go to upload' : 'Go to the home page'}
+                </Link>
+              </div>
+            }
+          />
+        </Routes>
+      </main>
 
-      {/* Delete document confirmation dialog */}
+      <Footer />
+
       <Dialog
         open={confirmDeleteTarget !== null}
-        onClose={() => setConfirmDeleteTarget(null)}
-        title="Delete document"
-        description="This deletes the document and its derived rows. Runs referencing it will be removed too."
+        onClose={() => {
+          if (!actionLoading) setConfirmDeleteTarget(null)
+        }}
+        title="Delete this document?"
+        description="This deletes the document and the rows we read from it. Any reconciliation run built from it is removed too. This cannot be undone."
       >
-        <Button variant="danger" onClick={executeDeleteDocument} loading={loading}>
-          Delete
+        <Button
+          variant="outline"
+          disabled={actionLoading}
+          onClick={() => setConfirmDeleteTarget(null)}
+        >
+          Cancel
         </Button>
-        <Button onClick={() => setConfirmDeleteTarget(null)}>Cancel</Button>
+        <Button
+          variant="danger"
+          loading={actionLoading}
+          onClick={() => void executeDeleteDocument()}
+        >
+          Delete document
+        </Button>
       </Dialog>
 
-      {/* Delete account dialog (replaces window.prompt) */}
       <Dialog
         open={deleteAccountDialog}
-        onClose={() => setDeleteAccountDialog(false)}
-        title="Delete account"
-        description="Type your password to delete your account and all data."
+        onClose={() => {
+          if (!actionLoading) setDeleteAccountDialog(false)
+        }}
+        title="Delete your account?"
+        description="This removes your account, sessions, consent records and all financial data. Enter your password to confirm. This cannot be undone."
       >
-        <Input
-          label="Password"
-          type="password"
-          value={deleteAccountPassword}
-          onChange={(event) => setDeleteAccountPassword(event.target.value)}
-          className="w-full"
-          disabled={loading}
-        />
-        <div className="flex justify-end">
-          <Button variant="danger" onClick={executeDeleteAccount} loading={loading} disabled={!deleteAccountPassword}>
-            Delete account
-          </Button>
-          <Button onClick={() => setDeleteAccountDialog(false)}>Cancel</Button>
-        </div>
-      </Dialog>
-    </main>
-  )
-}
-
-function PreviewContent({
-  documentSummary,
-  issues,
-  rows,
-  receipt,
-  apiError,
-  balanceChainBadge,
-  setEditingRowId,
-  setEdits,
-  confirmDeleteTarget,
-  editingRowId,
-  edits,
-  loading,
-  handleSaveRow,
-  handleSkipRow,
-  handleConfirm,
-  handleDeleteDocument,
-  setView,
-}: {
-  documentSummary: DocumentSummary
-  issues: IssuesSummary
-  rows: DocumentRow[]
-  receipt: PrivacyReceipt | null
-  apiError: string | null
-  balanceChainBadge: (s: string) => JSX.Element
-  setEditingRowId: (v: string | null) => void
-  setEdits: (v: Record<string, string>) => void
-  confirmDeleteTarget: string | null
-  editingRowId: string | null
-  edits: Record<string, string>
-  loading: boolean
-  handleSaveRow: (rowId: string) => void
-  handleSkipRow: (rowId: string) => void
-  handleConfirm: () => void
-  handleDeleteDocument: (targetId?: string) => void
-  setView: (view: string) => void
-}) {
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
-      <Card padded>
-        <CardHeader>
-          <div>
-            <CardTitle>Review &amp; fix rows</CardTitle>
-            <p className="mt-1 text-sm text-muted">
-              Flagged rows appear first. Fix cells or skip rows, then confirm.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <span className="rounded-md border border-border bg-surface px-2 py-0.5 font-mono text-xs text-muted">
-              {documentSummary.provider}
-            </span>
-            <span className="rounded-md border border-border bg-surface px-2 py-0.5 font-mono text-xs text-muted">
-              {documentSummary.period_start} to {documentSummary.period_end}
-            </span>
-            <span className="rounded-md border border-border bg-surface px-2 py-0.5 font-mono text-xs text-muted">
-              ••••{documentSummary.account_masked || '—'}
-            </span>
-            {balanceChainBadge(issues.balance_chain)}
-          </div>
-        </CardHeader>
-        <CardBody>
-          <div className="mb-4 text-sm">
-            <span className="font-medium tabular-nums">{issues.total_rows} rows</span>{' · '}
-            <span className={`tabular-nums ${issues.flagged_rows ? 'text-warning' : 'text-muted'}`}>
-              {issues.flagged_rows} flagged
-            </span>{' · '}
-            <span className={`tabular-nums ${issues.errors ? 'text-danger' : 'text-success'}`}>
-              {issues.errors} error{issues.errors !== 1 ? 's' : ''} to fix{' · '}
-            </span>
-            <span className={`tabular-nums ${issues.warnings ? 'text-warning' : 'text-muted'}`}>
-              {issues.warnings} warning{issues.warnings !== 1 ? 's' : ''}
-            </span>
-          </div>
-          {apiError && (
-            <Alert tone="danger" title="Error">
-              {apiError}
-            </Alert>
-          )}
-          <div className="space-y-3">
-            {rows.map((row) => (
-              <article
-                key={row.id}
-                className={`rounded-card border p-4 ${row.status === 'flagged' ? 'border-warning/30 bg-warning-tint/40' : 'border-border bg-white'}`}
-              >
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${row.status === 'flagged' ? 'bg-warning-tint text-warning' : 'bg-success-tint text-primary-dark'}`}>
-                    Row {row.ordinal} · {row.status}
-                  </span>
-                  {documentSummary.status === 'confirmed' && (
-                    <span className="rounded-md border border-border bg-surface px-2 py-0.5 text-xs text-muted">
-                      Confirmed
-                    </span>
-                  )}
-                </div>
-                {row.checks.length > 0 && (
-                  <div className="mb-3 space-y-1">
-                    {row.checks.map((check: RowCheck, index) => (
-                      <div
-                        key={index}
-                        className={`rounded-control border px-2.5 py-1.5 text-xs ${check.severity === 'error' ? 'border-danger/20 bg-danger-tint text-danger' : 'border-warning/20 bg-warning-tint text-warning'}`}
-                      >
-                        <span className="font-bold">{check.rule_id}/{check.code}:</span>{' '}
-                        {check.message}
-                        {check.fields.length > 0 && (
-                          <span className="ml-1 text-[10px] opacity-70">({check.fields.join(', ')})</span>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="space-y-1.5">
-                  {Object.entries(row.cells).map(([key, value]) => (
-                    <div key={key} className="text-sm">
-                      <span className="text-muted">{key}</span>{': '}
-                      {editingRowId === row.id ? (
-                        <Input
-                          value={edits[key] ?? value}
-                          onChange={(e) => setEdits({ ...edits, [key]: e.target.value })}
-                          className="h-8 px-2 text-sm"
-                          disabled={loading}
-                        />
-                      ) : (
-                        <span className="break-words">{value}</span>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {editingRowId === row.id ? (
-                    <>
-                      <Button onClick={() => handleSaveRow(row.id)} disabled={loading}>
-                        Save
-                      </Button>
-                      <Button variant="outline" onClick={() => {
-                        setEditingRowId(null)
-                        setEdits({})
-                      }}>
-                        Cancel
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      {row.status === 'flagged' && (
-                        <Button variant="outline" onClick={() => {
-                          setEditingRowId(row.id)
-                          setEdits(row.cells)
-                        }}>
-                          Fix row
-                        </Button>
-                      )}
-                      <Button
-                        variant="outline"
-                        disabled={loading || documentSummary.status === 'confirmed'}
-                        onClick={() => handleDeleteDocument(row.id)}
-                      >
-                        Skip row
-                      </Button>
-                    </>
-                  )}
-                </div>
-                {confirmDeleteTarget === row.id && (
-                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded-card border border-border bg-surface p-2.5">
-                    <p className="text-xs text-muted">Skip this row? It will be excluded from transactions.</p>
-                    <Button variant="danger" onClick={() => handleSkipRow(row.id)}>
-                      Yes, skip
-                    </Button>
-                    <Button variant="outline" onClick={() => handleDeleteDocument(undefined)}>
-                      Cancel
-                    </Button>
-                  </div>
-                )}
-              </article>
-            ))}
-          </div>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Button variant="outline" onClick={() => setView('privacy')}>
-              Privacy centre
+        <div className="w-full text-left">
+          <Input
+            label="Password"
+            type="password"
+            autoComplete="current-password"
+            value={deleteAccountPassword}
+            onChange={(event) => setDeleteAccountPassword(event.target.value)}
+            disabled={actionLoading}
+          />
+          <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:justify-end">
+            <Button
+              variant="outline"
+              disabled={actionLoading}
+              onClick={() => setDeleteAccountDialog(false)}
+            >
+              Cancel
             </Button>
             <Button
-              disabled={loading || issues.errors > 0 || documentSummary.status === 'confirmed'}
-              onClick={handleConfirm}
+              variant="danger"
+              loading={actionLoading}
+              disabled={!deleteAccountPassword}
+              onClick={() => void executeDeleteAccount()}
             >
-              {loading ? 'Confirming…' : issues.errors > 0 ? `Fix ${issues.errors} error${issues.errors !== 1 ? 's' : ''} first` : 'Confirm document'}
-            </Button>
-            <Button variant="outline" disabled={loading || !documentSummary.id} onClick={() => handleDeleteDocument()} className="text-danger">
-              Delete document
+              Delete account
             </Button>
           </div>
-        </CardBody>
-      </Card>
-      {receipt && (
-        <section className="mt-8 Card">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-success-tint text-success">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-                <path d="m5 12.5 4.5 4.5L19 7.5" />
-              </svg>
-            </span>
-            Privacy Receipt
-          </h2>
-          <dl className="mt-3 space-y-1.5 text-sm text-muted">
-            <div className="flex justify-between gap-3">
-              <dt>File</dt>
-              <dd className="text-right">{receipt.file.kind} · {receipt.file.provider} · {receipt.file.size_kb} KB</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt>Read</dt>
-              <dd className="text-right tabular-nums">{receipt.read.rows} rows{receipt.read.period_start ? ` (${formatDate(receipt.read.period_start)} to ${formatDate(receipt.read.period_end)})` : ''}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt>Stored</dt>
-              <dd className="text-right tabular-nums">{receipt.stored.documents} document, {receipt.stored.import_rows} rows, {receipt.stored.transactions} transactions</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt>Not stored</dt>
-              <dd className="max-w-xs text-right">{receipt.not_stored.join(', ')}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt>Expires</dt>
-              <dd className="text-right">{formatDate(receipt.expires_at)}</dd>
-            </div>
-          </dl>
-        </section>
-      )}
+        </div>
+      </Dialog>
     </div>
-  )
-}
-
-function PrivacyCentre({
-  privacy,
-  apiError,
-  session,
-  handleDeleteDocument,
-  handleDeleteAll,
-  loading,
-  handleRegister,
-  handleLogin,
-  handleLogout,
-  handleDeleteAccount,
-  auditEvents,
-  setView,
-}: {
-  privacy: PrivacySummary | null
-  apiError: string | null
-  session: SessionState | null
-  handleDeleteDocument: (targetId?: string) => void
-  handleDeleteAll: () => void
-  loading: boolean
-  handleRegister: (email: string, password: string) => void
-  handleLogin: (email: string, password: string) => void
-  handleLogout: () => void
-  handleDeleteAccount: () => void
-  auditEvents: AuditEvent[]
-  setView: (view: string) => void
-}) {
-  if (!privacy) return null
-
-  return (
-    <div className="mx-auto max-w-3xl px-4 py-10">
-      <Card padded>
-        <CardHeader>
-          <h1 className="text-2xl font-bold tracking-tight text-ink">Privacy centre</h1>
-          <p className="mt-1 text-sm text-muted">
-            Everything Hisaab knows about you, and how to erase it.
-          </p>
-        </CardHeader>
-        <CardBody>
-          {apiError && (
-            <Alert tone="danger" title="Error">
-              {apiError}
-            </Alert>
-          )}
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <div className="rounded-card border border-border bg-white p-4">
-              <p className="text-xs text-muted">Mode</p>
-              <p className="mt-1 text-sm font-medium text-ink capitalize">{privacy.mode}</p>
-            </div>
-            <div className="rounded-card border border-border bg-white p-4">
-              <p className="text-xs text-muted">Session expires</p>
-              <p className="mt-1 text-sm font-medium text-ink">{formatDate(privacy.session_expires_at)}</p>
-            </div>
-            <div className="rounded-card border border-border bg-white p-4">
-              <p className="text-xs text-muted">Data region</p>
-              <p className="mt-1 text-sm font-medium text-ink">{privacy.region}</p>
-            </div>
-            <div className="rounded-card border border-border bg-white p-4">
-              <p className="text-xs text-muted">Private session TTL</p>
-              <p className="mt-1 text-sm font-medium tabular-nums text-ink">{privacy.retention.private_session_ttl_hours} hours</p>
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-card border border-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">What we store</h2>
-            <dl className="mt-3 space-y-2 text-sm text-muted">
-              {Object.entries(privacy.counts).map(([key, value]) => (
-                <div key={key} className="flex justify-between gap-3">
-                  <dt className="capitalize">{key.replace(/_/g, ' ')}</dt>
-                  <dd className="font-mono tabular-nums text-ink">{String(value)}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <div className="mt-4 rounded-card border border-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Consent</h2>
-            <p className="mt-2 text-sm text-muted">
-              Policy version: <span className="font-mono text-ink">{privacy.consent.policy_version}</span> —{' '}
-              {privacy.consent.purpose}
-            </p>
-            <p className="mt-1 text-sm text-muted">
-              Active:{' '}
-              <span className={privacy.consent.active ? 'font-semibold text-success' : 'font-semibold text-danger'}>
-                {privacy.consent.active ? 'Yes' : 'No'}
-              </span>{' '}
-              {privacy.consent.granted_at && `(granted ${formatDate(privacy.consent.granted_at)})`}
-            </p>
-          </div>
-
-          <div className="mt-4 rounded-card border border-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Documents</h2>
-            <div className="mt-3 space-y-2">
-              {privacy.documents.map((doc) => (
-                <div key={doc.id} className="flex flex-wrap items-center gap-2 border-b border-border/60 pb-2 text-sm last:border-0 last:pb-0">
-                  <span className="max-w-xs truncate font-medium text-ink">{doc.id.slice(0, 8)}…</span>
-                  <span className="text-muted">{doc.kind} · {doc.provider}</span>
-                  <span className="text-muted tabular-nums">{doc.account_masked || '—'}</span>
-                  <span className="text-muted">{formatDate(doc.expires_at)}</span>
-                  <Button variant="outline" size="sm" onClick={() => { setView('preview'); handleDeleteDocument(doc.id) }}>
-                    Open
-                  </Button>
-                  <Button variant="outline" size="sm" onClick={() => handleDeleteDocument(doc.id)} className="text-danger">
-                    Delete
-                  </Button>
-                </div>
-              ))}
-              {privacy.documents.length === 0 && <p className="text-sm text-muted">No documents.</p>}
-            </div>
-          </div>
-
-          <div className="mt-4 rounded-card border border-danger/20 bg-danger-tint/50 p-5">
-            <h2 className="text-sm font-semibold text-danger">Delete everything</h2>
-            <p className="mt-1.5 text-sm text-danger/90">
-              This deletes all documents, rows, and transactions for this session. Account credentials (if you created one) and consent records are kept.
-            </p>
-            <Button variant="danger" onClick={handleDeleteAll} disabled={loading} className="mt-3">
-              {loading ? 'Deleting…' : 'Delete all my data'}
-            </Button>
-          </div>
-
-          <div className="mt-4 rounded-card border border-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Account</h2>
-            {session && session.user ? (
-              <>
-                <p className="mt-2 text-sm text-muted">
-                  Signed in as <span className="font-mono text-ink">{session.user.email}</span>
-                </p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={handleLogout} className="text-danger">
-                    Sign out
-                  </Button>
-                  <Button variant="outline" onClick={handleDeleteAccount} className="text-danger">
-                    Delete account
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-sm text-muted">
-                  Keep your analysis beyond the session by creating an account.
-                </p>
-                <div className="mt-3 space-y-3">
-                  <RegisterLoginForm
-                    handleRegister={handleRegister}
-                    handleLogin={handleLogin}
-                    loading={loading}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="mt-4 rounded-card border border-border bg-white p-5">
-            <h2 className="text-sm font-semibold text-ink">Recent audit events</h2>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-sm text-muted">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs font-medium">
-                    <th className="pb-2">Time</th>
-                    <th className="pb-2">Action</th>
-                    <th className="pb-2">Entity</th>
-                    <th className="pb-2">ID</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {auditEvents.length > 0 ? (
-                    auditEvents.map((event) => (
-                      <tr key={event.id} className="border-b border-border/60">
-                        <td className="p-2">{formatDate(event.created_at)}</td>
-                        <td className="p-2 font-mono text-xs">{event.action}</td>
-                        <td className="p-2">{event.entity_type}</td>
-                        <td className="p-2">{event.entity_id ?? '—'}</td>
-                      </tr>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan={4} className="p-2 text-sm text-muted">No audit events yet.</td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </CardBody>
-      </Card>
-    </div>
-  )
-}
-
-function RegisterLoginForm({
-  handleRegister,
-  handleLogin,
-  loading,
-}: {
-  handleRegister: (email: string, password: string) => void
-  handleLogin: (email: string, password: string) => void
-  loading: boolean
-}) {
-  const [regEmail, setRegEmail] = useState('')
-  const [regPassword, setRegPassword] = useState('')
-  const [loginEmail, setLoginEmail] = useState('')
-  const [loginPassword, setLoginPassword] = useState('')
-
-  return (
-    <>
-      <p className="mt-2 text-sm text-muted">Already have an account? Signing in attaches a new session to your existing account.</p>
-      <div className="mt-3 space-y-3">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted">Email</label>
-          <Input id="reg-email" type="email" value={regEmail} onChange={(e) => setRegEmail(e.target.value)} className="h-10 w-full px-3 text-sm" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted">Password (at least 10 characters)</label>
-          <Input id="reg-password" type="password" value={regPassword} onChange={(e) => setRegPassword(e.target.value)} className="h-10 w-full px-3 text-sm" />
-        </div>
-        <Button disabled={loading} onClick={() => handleRegister(regEmail, regPassword)}>
-          {loading ? 'Creating…' : 'Create account'}
-        </Button>
-      </div>
-      <p className="mt-3 text-xs text-muted">Already have an account? Signing in attaches a new session to your existing account.</p>
-      <div className="mt-3 space-y-3">
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted">Email</label>
-          <Input id="login-email" type="email" value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} className="h-10 w-full px-3 text-sm" />
-        </div>
-        <div>
-          <label className="mb-1 block text-xs font-medium text-muted">Password</label>
-          <Input id="login-password" type="password" value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} className="h-10 w-full px-3 text-sm" />
-        </div>
-        <Button disabled={loading} onClick={() => handleLogin(loginEmail, loginPassword)}>
-          {loading ? 'Signing in…' : 'Sign in'}
-        </Button>
-      </div>
-    </>
   )
 }

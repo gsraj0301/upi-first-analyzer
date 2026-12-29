@@ -3,16 +3,46 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --hs-brand: #14796e;
+    --hs-brand-deep: #0f4c46;
+    --hs-brand-soft: #e8f2f0;
+    --hs-paper: #faf7f0;
+    --hs-surface: #fff;
+    --hs-line: #e4ddcf;
+    --hs-ink: #1a2422;
+    --hs-ink-muted: #5b6a66;
+    --hs-matched: #1f7a4d;
+    --hs-matched-soft: #e7f3ec;
+    --hs-review: #d98e04;
+    --hs-review-soft: #fbefd3;
+    --hs-review-ink: #7a4e00;
+    --hs-fee: #4a6fa5;
+    --hs-fee-soft: #e6edf6;
+    --hs-fee-ink: #365882;
+    --hs-danger: #b3402f;
+    --hs-danger-soft: #f7e3df;
+  }
+
   html {
     scroll-behavior: smooth;
   }
 
   body {
-    @apply bg-hisaab-paper font-sans text-hisaab-ink antialiased;
+    @apply bg-paper font-sans text-ink antialiased;
+
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  body.modal-open {
+    overflow: hidden;
   }
 
   h1,
-  h2,
+  h2 {
+    @apply font-display font-semibold tracking-tight text-ink;
+  }
+
   h3 {
     text-wrap: balance;
   }
@@ -22,12 +52,21 @@
   }
 
   :focus-visible {
-    outline: 2px solid #0f766e;
+    outline: 2px solid var(--hs-brand);
     outline-offset: 2px;
   }
 
   ::selection {
-    background-color: #e6f4f1;
+    background-color: var(--hs-brand-soft);
+    color: var(--hs-ink);
+  }
+
+  summary {
+    list-style: none;
+  }
+
+  summary::-webkit-details-marker {
+    display: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -41,6 +80,179 @@
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bg-ruled-paper {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 31px,
+      rgb(228 221 207 / 50%) 31px,
+      rgb(228 221 207 / 50%) 32px
+    );
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .receipt-edge {
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 10px), transparent 10px);
+  }
+}
+
+/* Tally animation: plays once on the landing hero, static with reduced motion. */
+@keyframes tally-in-left {
+  0% {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes tally-in-right {
+  0% {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes tally-line {
+  0% {
+    transform: scaleX(0);
+  }
+
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes tally-check {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes tally-caption {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fade-in-up {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes drawer-in {
+  0% {
+    opacity: 0;
+    transform: translateX(18px);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes connector-draw {
+  0% {
+    transform: scaleY(0);
+  }
+
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@layer components {
+  .tally-left {
+    animation: tally-in-left 600ms ease-out both;
+  }
+
+  .tally-right {
+    animation: tally-in-right 600ms ease-out 140ms both;
+  }
+
+  .tally-connector {
+    transform-origin: center;
+    animation: tally-line 500ms ease-out 600ms both;
+  }
+
+  .tally-check {
+    animation: tally-check 480ms cubic-bezier(0.2, 0.9, 0.3, 1.2) 900ms both;
+  }
+
+  .tally-caption {
+    animation: tally-caption 500ms ease-out 1250ms both;
+  }
+
+  .fade-in-up {
+    animation: fade-in-up 260ms ease-out both;
+  }
+
+  .drawer-in {
+    animation: drawer-in 240ms ease-out both;
+  }
+
+  .connector-draw {
+    transform-origin: top center;
+    animation: connector-draw 400ms ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tally-left,
+    .tally-right,
+    .tally-connector,
+    .tally-check,
+    .tally-caption,
+    .fade-in-up,
+    .drawer-in,
+    .connector-draw {
+      animation: none !important;
+      opacity: 1 !important;
+      transform: none !important;
     }
   }
 }

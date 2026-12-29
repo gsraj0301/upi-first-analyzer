@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { CheckCircleIcon, InfoIcon, XCircleIcon } from '../Icons'
 
 interface AlertProps {
   children: ReactNode
@@ -8,34 +9,36 @@ interface AlertProps {
 }
 
 const TONE_CLASSES: Record<string, string> = {
-  danger: 'rounded-card bg-danger-tint p-3 text-sm text-danger',
-  warning: 'rounded-card bg-warning-tint p-3 text-sm text-warning',
-  success: 'rounded-card bg-primary-tint p-3 text-sm text-primary-dark',
-  info: 'rounded-card bg-primary-tint p-3 text-sm text-primary-dark',
+  danger: 'border-danger/25 bg-danger-soft text-danger',
+  warning: 'border-review/30 bg-review-soft text-review-ink',
+  success: 'border-matched/20 bg-matched-soft text-matched',
+  info: 'border-fee/20 bg-fee-soft text-fee-ink',
 }
 
-const TONE_ICONS: Record<string, ReactNode> = {
-  danger: <span className="mr-2 h-4 w-4" aria-hidden="true">⚠</span>,
-  warning: <span className="mr-2 h-4 w-4" aria-hidden="true">⚠</span>,
-  success: <span className="mr-2 h-4 w-4" aria-hidden="true">✓</span>,
-  info: <span className="mr-2 h-4 w-4" aria-hidden="true">i</span>,
-}
-
-export function Alert({
-  children,
-  tone = 'info',
-  title,
-  className,
-}: AlertProps) {
+export function Alert({ children, tone = 'info', title, className }: AlertProps) {
   return (
     <div
-      role="alert"
-      className={['flex items-start gap-3', TONE_CLASSES[tone], className].filter(Boolean).join(' ')}
+      role={tone === 'danger' ? 'alert' : 'status'}
+      className={['flex items-start gap-3 rounded-card border p-4 text-sm', TONE_CLASSES[tone], className]
+        .filter(Boolean)
+        .join(' ')}
     >
-      {TONE_ICONS[tone]}
-      <div>
-        {title && <p className="mb-0.5 font-semibold text-hisaab-ink">{title}</p>}
-        {children}
+      <span className="mt-0.5 shrink-0" aria-hidden="true">
+        {tone === 'danger' ? (
+          <XCircleIcon className="h-4 w-4" />
+        ) : tone === 'warning' ? (
+          <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-xs leading-none font-bold">
+            !
+          </span>
+        ) : tone === 'success' ? (
+          <CheckCircleIcon className="h-4 w-4" />
+        ) : (
+          <InfoIcon className="h-4 w-4" />
+        )}
+      </span>
+      <div className="min-w-0">
+        {title && <p className="mb-0.5 font-semibold text-ink">{title}</p>}
+        <div className="leading-relaxed">{children}</div>
       </div>
     </div>
   )

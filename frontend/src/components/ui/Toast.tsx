@@ -25,28 +25,22 @@ let id = 0
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([])
 
-  const show = useCallback(
-    (item: Omit<ToastItem, 'id'>) => {
-      const next = { ...item, id: String(++id) }
-      setToasts((prev) => [...prev, next])
-      setTimeout(() => {
+  const show = useCallback((item: Omit<ToastItem, 'id'>) => {
+    const next = { ...item, id: String(++id) }
+    setToasts((prev) => [...prev, next])
+    setTimeout(
+      () => {
         setToasts((prev) => prev.filter((t) => t.id !== next.id))
-      }, item.duration ?? 5000)
-    },
-    []
-  )
+      },
+      item.duration ?? 5000,
+    )
+  }, [])
 
-  const dismiss = useCallback(
-    (id: string) => {
-      setToasts((prev) => prev.filter((t) => t.id !== id))
-    },
-    []
-  )
+  const dismiss = useCallback((toastId: string) => {
+    setToasts((prev) => prev.filter((t) => t.id !== toastId))
+  }, [])
 
-  const value = useMemo(
-    () => ({ toasts, show, dismiss }),
-    [toasts, show, dismiss]
-  )
+  const value = useMemo(() => ({ toasts, show, dismiss }), [toasts, show, dismiss])
 
   return (
     <ToastContext.Provider value={value}>
@@ -62,36 +56,36 @@ function ToastList() {
   const { toasts, dismiss } = ctx
 
   const toneClasses: Record<Tone, string> = {
-    danger: 'bg-danger-tint text-danger border-danger/20',
-    warning: 'bg-warning-tint text-warning border-warning/20',
-    success: 'bg-primary-tint text-primary-dark border-primary/20',
-    info: 'bg-primary-tint text-primary-dark border-primary/20',
+    danger: 'border-danger/25 bg-danger-soft text-danger',
+    warning: 'border-review/30 bg-review-soft text-review-ink',
+    success: 'border-matched/20 bg-matched-soft text-matched',
+    info: 'border-fee/20 bg-fee-soft text-fee-ink',
   }
 
   return (
-    <div className="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none">
+    <div className="pointer-events-none fixed right-4 top-4 z-[60] flex max-w-[calc(100vw-2rem)] flex-col gap-2" aria-live="polite">
       {toasts.map((toast) => (
         <div
           key={toast.id}
           className={[
-            'pointer-events-auto flex items-start gap-3 rounded-card border p-4 shadow-lift min-w-[300px]',
+            'pointer-events-auto flex min-w-[280px] items-start gap-3 rounded-card border p-4 shadow-lift',
             toneClasses[toast.tone],
           ]
             .filter(Boolean)
             .join(' ')}
         >
-          <div className="mt-0.5 shrink-0">{toneIcon(toast.tone)}</div>
-          <div className="min-w-0">
-            {toast.title && (
-              <p className="mb-0.5 font-semibold text-hisaab-ink">{toast.title}</p>
-            )}
-            {toast.message && <p className="text-sm text-hisaab-muted">{toast.message}</p>}
+          <div className="mt-0.5 shrink-0" aria-hidden="true">
+            {toneIcon(toast.tone)}
+          </div>
+          <div className="min-w-0 flex-1">
+            {toast.title && <p className="mb-0.5 font-semibold text-ink">{toast.title}</p>}
+            {toast.message && <p className="text-sm text-ink-muted">{toast.message}</p>}
           </div>
           <button
             type="button"
             onClick={() => dismiss(toast.id)}
-            className="ml-2 shrink-0 text-xs text-hisaab-muted hover:text-hisaab-ink"
-            aria-label="Dismiss"
+            className="ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-xs text-ink-muted hover:text-ink"
+            aria-label="Dismiss notification"
           >
             ✕
           </button>
@@ -103,10 +97,10 @@ function ToastList() {
 
 function toneIcon(tone: Tone): ReactNode {
   const icons: Record<Tone, ReactNode> = {
-    danger: <span className="mr-2 h-4 w-4" aria-hidden="true">⚠</span>,
-    warning: <span className="mr-2 h-4 w-4" aria-hidden="true">⚠</span>,
-    success: <span className="mr-2 h-4 w-4" aria-hidden="true">✓</span>,
-    info: <span className="mr-2 h-4 w-4" aria-hidden="true">i</span>,
+    danger: <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-xs leading-none font-bold">!</span>,
+    warning: <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-xs leading-none font-bold">!</span>,
+    success: <span className="text-sm">✓</span>,
+    info: <span className="flex h-4 w-4 items-center justify-center rounded-full border border-current text-xs leading-none font-bold">i</span>,
   }
   return icons[tone]
 }

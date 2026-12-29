@@ -1,7 +1,7 @@
-Contact: mailto:security@hisaab.example
+Contact: https://github.com/gsraj0301/upi-first-analyzer/issues
 Preferred-Languages: en
-Canonical: https://hisaab.example/.well-known/security.txt
 
 # Hisaab (हिसाब) security contact
 # v1 — Private Session only. No bug bounty programme.
 # Reports acknowledged within 72 hours.
+# Do not include bank statements, account numbers, passwords or other sensitive details in a public issue.

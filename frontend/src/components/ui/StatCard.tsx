@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
 
-type Tone = 'teal' | 'amber' | 'slate' | 'fee'
+type Tone = 'matched' | 'review' | 'slate' | 'fee' | 'teal' | 'amber'
 
 const TONE_CLASSES: Record<Tone, string> = {
-  teal: 'bg-hisaab-teal-tint text-hisaab-teal',
-  amber: 'bg-hisaab-amber-bg text-hisaab-amber',
-  slate: 'bg-hisaab-fee-bg text-hisaab-fee',
-  fee: 'bg-hisaab-fee-bg text-hisaab-fee',
+  matched: 'bg-matched-soft text-matched',
+  review: 'bg-review-soft text-review-ink',
+  slate: 'bg-paper text-ink-muted',
+  fee: 'bg-fee-soft text-fee-ink',
+  teal: 'bg-matched-soft text-matched',
+  amber: 'bg-review-soft text-review-ink',
 }
 
 interface StatCardProps {
@@ -17,21 +19,17 @@ interface StatCardProps {
   tone?: Tone
 }
 
-export function StatCard({
-  icon,
-  label,
-  value,
-  subtitle,
-  tone = 'teal',
-}: StatCardProps) {
+export function StatCard({ icon, label, value, subtitle, tone = 'matched' }: StatCardProps) {
   return (
-    <div className="rounded-card border border-hisaab-border bg-white p-4">
-      <span className={`flex h-9 w-9 items-center justify-center rounded-control ${TONE_CLASSES[tone]}`}>
-        {icon}
-      </span>
-      <p className="mt-3 text-2xl font-bold tabular-nums text-hisaab-ink">{value}</p>
-      <p className="text-sm font-medium text-hisaab-ink">{label}</p>
-      {subtitle && <p className="mt-0.5 text-xs text-hisaab-muted">{subtitle}</p>}
+    <div className="rounded-card border border-line bg-white p-4">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-medium text-ink-muted">{label}</p>
+        <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-chip ${TONE_CLASSES[tone]}`}>
+          {icon}
+        </span>
+      </div>
+      <p className="mt-3 text-3xl font-semibold leading-none tracking-tight text-ink tnum">{value}</p>
+      {subtitle && <p className="mt-2 text-xs leading-relaxed text-ink-muted">{subtitle}</p>}
     </div>
   )
 }

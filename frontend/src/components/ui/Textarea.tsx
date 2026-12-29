@@ -21,21 +21,18 @@ export function Textarea({
   return (
     <div className="w-full">
       {label && (
-        <label
-          htmlFor={textareaId}
-          className="mb-1 block text-xs font-medium text-hisaab-muted"
-        >
+        <label htmlFor={textareaId} className="mb-1.5 block text-sm font-medium text-ink">
           {label}
         </label>
       )}
       <textarea
         id={textareaId}
         rows={rows}
-        className={`block w-full rounded-control border border-hisaab-border bg-surface-light px-3 py-2 text-sm text-ink focus:border-primary focus:ring-1 focus:ring-primary/50 focus:outline-none disabled:bg-hisaab-paper disabled:text-hisaab-muted disabled:cursor-not-allowed resize-none ${error ? 'border-danger text-danger' : ''} ${className || ''}`}
+        className={`block w-full resize-none rounded-control border border-line bg-white px-3.5 py-2.5 text-base text-ink placeholder:text-ink-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink-muted ${error ? 'border-danger' : ''} ${className || ''}`}
         {...props}
       />
-      {error && <p className="mt-1 text-xs text-danger">{error}</p>}
-      {hint && !error && <p className="mt-1 text-xs text-hisaab-muted">{hint}</p>}
+      {error && <p className="mt-1.5 text-sm text-danger">{error}</p>}
+      {hint && !error && <p className="mt-1.5 text-sm text-ink-muted">{hint}</p>}
     </div>
   )
 }

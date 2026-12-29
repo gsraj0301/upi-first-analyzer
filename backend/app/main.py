@@ -1,7 +1,9 @@
+import posixpath
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 
 from app.api.routes.auth import router as auth_router
@@ -15,9 +17,28 @@ from app.core.errors import error_body, register_exception_handlers
 from app.core.logging import install_pii_log_filter
 
 CSP_HEADER = (
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-    "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; "
+    "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+    "base-uri 'self'; form-action 'self'"
 )
+
+
+class SPAStaticFiles(StaticFiles):
+    """Serve built SPA files and fall back to index.html for client-side routes.
+
+    Requests for missing API paths or files with an extension still return 404.
+    """
+
+    async def get_response(self, path: str, scope) -> object:
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as exc:
+            if exc.status_code != 404:
+                raise
+            base = posixpath.basename(path)
+            if path == "api" or path.startswith("api/") or "." in base:
+                raise
+            return await super().get_response("index.html", scope)
 
 
 def create_app() -> FastAPI:
@@ -67,7 +88,7 @@ def create_app() -> FastAPI:
 
     static_dir = Path(settings.static_dir)
     if static_dir.is_dir():
-        app.mount("/", StaticFiles(directory=static_dir, html=True), name="spa")
+        app.mount("/", SPAStaticFiles(directory=static_dir, html=True), name="spa")
     else:
 
         @app.get("/", include_in_schema=False)

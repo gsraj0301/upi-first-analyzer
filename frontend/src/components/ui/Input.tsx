@@ -10,12 +10,12 @@ export interface InputProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 
 }
 
 const SIZES: Record<string, string> = {
-  sm: 'h-9 px-2.5 text-xs',
-  md: 'h-11 px-3 py-2 text-sm',
+  sm: 'min-h-[44px] px-3 text-sm',
+  md: 'min-h-[48px] px-3.5 text-base',
 }
 
 const BASE =
-  'block w-full rounded-control border border-hisaab-border bg-surface-light px-3 py-2 text-sm text-ink placeholder-hisaab-muted focus:border-primary focus:ring-1 focus:ring-primary/50 focus:outline-none disabled:bg-hisaab-paper disabled:text-hisaab-muted disabled:cursor-not-allowed transition-colors duration-150'
+  'block w-full rounded-control border border-line bg-white py-2 text-ink placeholder:text-ink-muted/60 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/25 disabled:bg-paper disabled:text-ink-muted disabled:cursor-not-allowed transition-colors duration-150'
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
   ({ className, label, error, hint, id, size = 'md', ...props }, ref) => {
@@ -23,28 +23,34 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="w-full">
         {label && (
-          <label
-            htmlFor={inputId}
-            className="mb-1 block text-xs font-medium text-hisaab-muted"
-          >
+          <label htmlFor={inputId} className="mb-1.5 block text-sm font-medium text-ink">
             {label}
           </label>
         )}
         <input
           ref={ref as Ref<HTMLInputElement>}
           id={inputId}
-          className={[BASE, SIZES[size], error && 'border-danger text-danger', className].filter(Boolean).join(' ')}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error ? `${inputId}-error` : hint ? `${inputId}-hint` : undefined}
+          className={[BASE, SIZES[size], error && 'border-danger focus:border-danger focus:ring-danger/25', className]
+            .filter(Boolean)
+            .join(' ')}
           {...props}
         />
         {error && (
-          <p className="mt-1 text-xs text-danger">{error}</p>
+          <p id={`${inputId}-error`} className="mt-1.5 flex items-center gap-1.5 text-sm text-danger">
+            <span aria-hidden="true">!</span>
+            {error}
+          </p>
         )}
         {hint && !error && (
-          <p className="mt-1 text-xs text-hisaab-muted">{hint}</p>
+          <p id={`${inputId}-hint`} className="mt-1.5 text-sm text-ink-muted">
+            {hint}
+          </p>
         )}
       </div>
     )
-  }
+  },
 )
 
 Input.displayName = 'Input'

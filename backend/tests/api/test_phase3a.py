@@ -242,6 +242,112 @@ def test_fee_findings_and_categories_override_with_rule(client, synth_root):
     assert bad.json()["error"]["code"] == "invalid_category"
 
 
+def test_category_rule_updates_existing_payments_and_run_totals(client, synth_root):
+    _, headers = start_private_session(client)
+    bank_id, upi_id, bank_payload, upi_payload = _upload_pair(
+        client, headers, synth_root, "happy_exact_ref"
+    )
+    bank_txn_id = bank_payload["rows"][0]["txn"]["id"]
+    upi_txn_id = upi_payload["rows"][0]["txn"]["id"]
+    run = _create_run(client, headers, bank_id, upi_id)
+    assert run["stats"]["category_totals"]["food_dining"]["count"] == 2
+    assert run["stats"]["category_totals"]["food_dining"]["debit_paise"] == 50000
+
+    created = client.post(
+        "/api/category-rules",
+        json={
+            "field": "counterparty",
+            "pattern": "SWIGGY",
+            "category_id": "shopping",
+            "priority": 0,
+        },
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    rule_id = created.json()["id"]
+
+    txns = {
+        item["id"]: item
+        for item in client.get("/api/transactions").json()["transactions"]
+    }
+    assert txns[bank_txn_id]["category_id"] == "shopping"
+    assert txns[bank_txn_id]["category_source"] == "user"
+    assert txns[bank_txn_id]["category_rule"] == f"U-{rule_id}"
+    assert txns[upi_txn_id]["category_id"] == "shopping"
+    assert txns[upi_txn_id]["category_rule"] == f"U-{rule_id}"
+
+    detail = client.get(f"/api/reconciliations/{run['id']}").json()
+    totals = detail["stats"]["category_totals"]
+    assert totals["shopping"]["count"] == 2
+    assert totals["shopping"]["debit_paise"] == 50000
+    assert "food_dining" not in totals
+
+    manual = client.patch(
+        f"/api/transactions/{upi_txn_id}/category",
+        json={"category_id": "health"},
+        headers=headers,
+    )
+    assert manual.status_code == 200, manual.text
+    assert manual.json()["transaction"]["category_rule"] == "USER-OVERRIDE"
+    detail = client.get(f"/api/reconciliations/{run['id']}").json()
+    totals = detail["stats"]["category_totals"]
+    assert totals["shopping"]["debit_paise"] == 25000
+    assert totals["health"]["debit_paise"] == 25000
+
+    broad = client.post(
+        "/api/category-rules",
+        json={
+            "field": "counterparty",
+            "pattern": "SWIGGY",
+            "category_id": "travel",
+            "priority": -1,
+        },
+        headers=headers,
+    )
+    assert broad.status_code == 201, broad.text
+    broad_id = broad.json()["id"]
+    txns = {
+        item["id"]: item
+        for item in client.get("/api/transactions").json()["transactions"]
+    }
+    assert txns[bank_txn_id]["category_id"] == "travel"
+    assert txns[bank_txn_id]["category_rule"] == f"U-{broad_id}"
+    assert txns[upi_txn_id]["category_id"] == "health"
+    assert txns[upi_txn_id]["category_rule"] == "USER-OVERRIDE"
+    detail = client.get(f"/api/reconciliations/{run['id']}").json()
+    totals = detail["stats"]["category_totals"]
+    assert totals["travel"]["debit_paise"] == 25000
+    assert totals["health"]["debit_paise"] == 25000
+
+    assert client.delete(f"/api/category-rules/{broad_id}", headers=headers).status_code == 204
+    txns = {
+        item["id"]: item
+        for item in client.get("/api/transactions").json()["transactions"]
+    }
+    assert txns[bank_txn_id]["category_id"] == "shopping"
+    assert txns[bank_txn_id]["category_rule"] == f"U-{rule_id}"
+    assert txns[upi_txn_id]["category_id"] == "health"
+    detail = client.get(f"/api/reconciliations/{run['id']}").json()
+    totals = detail["stats"]["category_totals"]
+    assert totals["shopping"]["debit_paise"] == 25000
+    assert totals["health"]["debit_paise"] == 25000
+
+    assert client.delete(f"/api/category-rules/{rule_id}", headers=headers).status_code == 204
+    txns = {
+        item["id"]: item
+        for item in client.get("/api/transactions").json()["transactions"]
+    }
+    assert txns[bank_txn_id]["category_id"] == "food_dining"
+    assert txns[bank_txn_id]["category_source"] == "rule"
+    assert txns[upi_txn_id]["category_id"] == "health"
+    assert txns[upi_txn_id]["category_rule"] == "USER-OVERRIDE"
+    detail = client.get(f"/api/reconciliations/{run['id']}").json()
+    totals = detail["stats"]["category_totals"]
+    assert totals["food_dining"]["count"] == 1
+    assert totals["food_dining"]["debit_paise"] == 25000
+    assert totals["health"]["debit_paise"] == 25000
+
+
 def test_runs_and_categories_are_isolated_between_owners(app, synth_root):
     with TestClient(app, raise_server_exceptions=False) as client_a:
         _, headers_a = start_private_session(client_a)

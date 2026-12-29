@@ -1,49 +1,69 @@
+import { Link } from 'react-router-dom'
 import { LogoMark } from './Icons'
 
-type FooterProps = {
-  onNavigate: (view: string) => void
-}
-
 const FOOTER_LINKS = [
-  { view: 'privacy-notice', label: 'Privacy notice' },
-  { view: 'security', label: 'Security' },
-  { view: 'terms', label: 'Terms' },
+  { to: '/privacy', label: 'Privacy notice' },
+  { to: '/security', label: 'Security' },
+  { to: '/terms', label: 'Terms of use' },
 ]
 
-export default function Footer({ onNavigate }: FooterProps) {
+const GITHUB_ISSUES = 'https://github.com/gsraj0301/upi-first-analyzer/issues'
+
+export default function Footer() {
   return (
-    <footer className="mt-auto border-t border-hisaab-border bg-white/70">
-      <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
-        <div className="flex flex-col gap-8 sm:flex-row sm:justify-between">
-          <div className="max-w-xs">
-            <div className="flex items-center gap-2">
-              <LogoMark className="h-5 w-5 text-hisaab-teal" checkColor="#FFFFFF" />
-              <span className="font-bold tracking-tight text-hisaab-ink">Hisaab</span>
+    <footer className="mt-auto bg-brand-deep text-white">
+      <div className="mx-auto max-w-page px-4 py-12 sm:px-6">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
+          <div className="max-w-sm">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-10 w-10 items-center justify-center rounded-card bg-white">
+                <LogoMark className="h-6 w-6" />
+              </span>
+              <span className="font-display text-2xl font-bold leading-none tracking-tight text-white">
+                Hisaab
+              </span>
             </div>
-            <p className="mt-3 text-sm leading-relaxed text-hisaab-muted">
-              Your bank and UPI statements, matched. Read in memory, never stored.
+            <p className="mt-4 font-display text-lg text-white/90">Hisaab barabar.</p>
+            <p className="mt-2 text-sm leading-relaxed text-white/75">
+              Your bank and UPI statements, matched — with the original line as proof. Your
+              original file is never stored.
             </p>
           </div>
 
           <nav aria-label="Footer">
-            <ul className="flex flex-col gap-2">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Trust</p>
+            <ul className="mt-3 flex flex-col gap-1">
               {FOOTER_LINKS.map((link) => (
-                <li key={link.view}>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(link.view)}
-                    className="rounded-control text-sm text-hisaab-muted transition-colors duration-150 hover:text-hisaab-teal-dark"
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="inline-flex min-h-[44px] items-center rounded-control text-sm text-white/85 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
                   >
                     {link.label}
-                  </button>
+                  </Link>
                 </li>
               ))}
+              <li>
+                <a
+                  href={GITHUB_ISSUES}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex min-h-[44px] items-center rounded-control text-sm text-white/85 underline-offset-4 transition-colors duration-150 hover:text-white hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                >
+                  Report an issue on GitHub
+                </a>
+              </li>
             </ul>
           </nav>
 
-          <div className="text-sm">
-            <p className="font-semibold text-hisaab-ink">Made by Raj Gv</p>
-            <p className="mt-1 text-hisaab-muted">© {new Date().getFullYear()} Hisaab</p>
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Details</p>
+            <p className="mt-3 text-sm font-semibold text-white">Made by Raj Gv</p>
+            <p className="mt-1 text-sm text-white/75">© {new Date().getFullYear()} Hisaab</p>
+            <p className="mt-3 text-xs leading-relaxed text-white/65">
+              Privacy notice version 2026-12-27. Works today with HDFC bank statements and Google
+              Pay reports.
+            </p>
           </div>
         </div>
       </div>

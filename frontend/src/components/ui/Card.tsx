@@ -4,27 +4,14 @@ interface CardProps {
   children: ReactNode
   className?: string
   padded?: boolean
-  borderTone?: 'border' | 'problem' | 'none'
 }
 
-export function Card({
-  children,
-  className,
-  padded = true,
-  borderTone = 'border',
-}: CardProps) {
-  const borderClass =
-    borderTone === 'problem'
-      ? 'border-hisaab-problem/20 bg-hisaab-problem-bg/50'
-      : borderTone === 'none'
-        ? 'bg-white'
-        : 'border border-hisaab-border bg-white'
+export function Card({ children, className, padded = true }: CardProps) {
   return (
     <div
       className={[
-        'rounded-card',
-        borderClass,
-        padded ? 'p-4' : '',
+        'rounded-card border border-line bg-white',
+        padded ? 'p-5 sm:p-6' : '',
         className,
       ]
         .filter(Boolean)
@@ -42,7 +29,7 @@ interface CardHeaderProps {
 
 export function CardHeader({ children, className }: CardHeaderProps) {
   return (
-    <div className={['mb-2 flex items-center justify-between', className].filter(Boolean).join(' ')}>
+    <div className={['mb-3 flex flex-wrap items-start justify-between gap-3', className].filter(Boolean).join(' ')}>
       {children}
     </div>
   )
@@ -55,7 +42,7 @@ interface CardTitleProps {
 
 export function CardTitle({ children, className }: CardTitleProps) {
   return (
-    <h3 className={['text-sm font-semibold text-hisaab-ink', className].filter(Boolean).join(' ')}>
+    <h3 className={['font-sans text-base font-semibold text-ink', className].filter(Boolean).join(' ')}>
       {children}
     </h3>
   )

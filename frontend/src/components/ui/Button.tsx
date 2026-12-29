@@ -1,24 +1,26 @@
 import type { ButtonHTMLAttributes } from 'react'
 
-type Variant = 'primary' | 'outline' | 'ghost' | 'danger' | 'secondary'
+type Variant = 'primary' | 'outline' | 'ghost' | 'danger' | 'destructive' | 'secondary'
 
-const VARIANTS: Record<string, string> = {
+const VARIANTS: Record<Variant, string> = {
   primary:
-    'bg-primary text-white shadow-sm hover:bg-primary-dark transition-colors duration-150 disabled:cursor-not-allowed disabled:bg-muted disabled:text-hisaab-muted',
+    'bg-brand text-white shadow-sm hover:bg-brand-deep disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-muted',
   outline:
-    'border border-hisaab-border bg-surface-light text-ink hover:bg-hisaab-teal-tint/60 hover:text-primary-dark transition-colors duration-150 disabled:cursor-not-allowed disabled:border-hisaab-border disabled:text-hisaab-muted disabled:bg-white',
-  ghost:
-    'text-hisaab-muted hover:bg-hisaab-paper hover:text-ink transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50',
-  danger:
-    'border border-hisaab-border bg-danger-tint text-danger hover:bg-danger transition-colors duration-150 disabled:cursor-not-allowed disabled:border-hisaab-border disabled:text-hisaab-muted disabled:bg-white',
+    'border border-line bg-white text-ink hover:border-brand/50 hover:bg-brand-soft/60 hover:text-brand-deep disabled:cursor-not-allowed disabled:border-line disabled:text-ink-muted disabled:bg-white',
   secondary:
-    'border border-hisaab-border bg-hisaab-paper text-ink hover:bg-hisaab-teal-tint hover:text-primary-dark transition-colors duration-150 disabled:cursor-not-allowed disabled:border-hisaab-border disabled:text-hisaab-muted disabled:bg-white',
+    'border border-brand/30 bg-white text-brand-deep hover:border-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:border-line disabled:text-ink-muted disabled:bg-white',
+  ghost:
+    'text-ink-muted hover:bg-brand-soft/70 hover:text-brand-deep disabled:cursor-not-allowed disabled:opacity-50',
+  destructive:
+    'border border-danger/40 bg-white text-danger hover:border-danger hover:bg-danger-soft disabled:cursor-not-allowed disabled:border-line disabled:bg-white disabled:text-ink-muted',
+  danger:
+    'bg-danger text-white hover:bg-[#933326] disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-muted',
 }
 
 const SIZES: Record<string, string> = {
-  sm: 'h-9 px-2.5 text-xs',
-  md: 'h-11 px-3 py-2 text-sm',
-  lg: 'h-12 px-4 text-sm font-semibold',
+  sm: 'min-h-[44px] px-3.5 text-sm',
+  md: 'min-h-[44px] px-4 py-2 text-sm',
+  lg: 'min-h-[48px] px-6 text-base',
 }
 
 export interface ButtonProps
@@ -36,17 +38,18 @@ export function Button({
   loading,
   disabled,
   children,
+  type,
   ...props
 }: ButtonProps) {
   return (
     <button
-      type="button"
+      type={type ?? 'button'}
       disabled={disabled || loading}
       className={[
-        'inline-flex items-center justify-center rounded-control font-medium transition-colors duration-150',
+        'inline-flex items-center justify-center gap-2 rounded-control font-semibold transition-colors duration-150',
         VARIANTS[variant],
         SIZES[size],
-        loading ? 'opacity-70 cursor-wait' : '',
+        loading ? 'cursor-wait opacity-80' : '',
         className,
       ]
         .filter(Boolean)
@@ -55,10 +58,8 @@ export function Button({
     >
       {loading ? (
         <>
-          <span className="relative flex items-center gap-1">
-            <Spinner size="sm" className="text-white" />
-            {children}
-          </span>
+          <Spinner size="sm" className="text-current" />
+          {children}
         </>
       ) : (
         children
@@ -67,8 +68,8 @@ export function Button({
   )
 }
 
-function Spinner({ size = 'md', className }: { size?: 'sm' | 'md'; className?: string }) {
-  const sizeClass = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4'
+export function Spinner({ size = 'md', className }: { size?: 'sm' | 'md' | 'lg'; className?: string }) {
+  const sizeClass = size === 'sm' ? 'h-4 w-4' : size === 'lg' ? 'h-6 w-6' : 'h-5 w-5'
   return (
     <svg
       className={`animate-spin ${sizeClass} ${className || ''}`}
@@ -77,19 +78,12 @@ function Spinner({ size = 'md', className }: { size?: 'sm' | 'md'; className?: s
       viewBox="0 0 24 24"
       aria-hidden="true"
     >
-      <circle
-        className="opacity-25"
-        cx="12"
-        cy="12"
-        r="10"
-        stroke="currentColor"
-        strokeWidth="4"
-      ></circle>
+      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
       <path
         className="opacity-75"
         fill="currentColor"
         d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-      ></path>
+      />
     </svg>
   )
 }

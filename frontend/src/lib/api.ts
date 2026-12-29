@@ -149,7 +149,7 @@ export async function apiFetch<T>(
     const error = data?.error || {}
     throw new ApiError(
       error.code || 'request_failed',
-      error.message || `Request failed with status ${response.status}`,
+      error.message || 'Something went wrong. Please try again.',
       response.status,
       error.details
     )

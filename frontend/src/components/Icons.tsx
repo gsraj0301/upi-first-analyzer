@@ -178,15 +178,102 @@ export function PhoneIcon({ className }: IconProps) {
   )
 }
 
+export function TagIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M3.8 12.2V5.4a1.6 1.6 0 0 1 1.6-1.6h6.8l8 8-7.8 7.8-8.6-7.4Z" />
+      <circle cx="8.1" cy="8.1" r="1" />
+    </Icon>
+  )
+}
+
+export function ClockIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5v4.8l3 1.8" />
+    </Icon>
+  )
+}
+
+export function DashedCircleIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="8.2" strokeDasharray="3.2 3.2" />
+      <path d="M12 8.2v4.1" />
+      <path d="M12 15.6h.01" />
+    </Icon>
+  )
+}
+
+export function XCircleIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="m9.2 9.2 5.6 5.6" />
+      <path d="m14.8 9.2-5.6 5.6" />
+    </Icon>
+  )
+}
+
+export function RupeeIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M7 4.8h10" />
+      <path d="M7 9h10" />
+      <path d="M13.4 4.8c2.9 0 4.3 1.4 4.3 3.6 0 2.3-1.7 3.9-4.7 3.9H7.6l7 6.9" />
+    </Icon>
+  )
+}
+
+export function ArrowLeftIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M19.5 12h-15" />
+      <path d="m10.5 6-6 6 6 6" />
+    </Icon>
+  )
+}
+
+export function ChevronDownIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="m6 9.2 6 6 6-6" />
+    </Icon>
+  )
+}
+
+export function TrashIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <path d="M4.5 7h15" />
+      <path d="M9.2 7V4.6h5.6V7" />
+      <path d="M6.5 7l.8 12.4h9.4L17.5 7" />
+      <path d="M10.2 10.7v5.2" />
+      <path d="M13.8 10.7v5.2" />
+    </Icon>
+  )
+}
+
+export function InfoIcon({ className }: IconProps) {
+  return (
+    <Icon className={className}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 11v4.7" />
+      <path d="M12 8.1h.01" />
+    </Icon>
+  )
+}
+
 export function LogoMark({ className = 'h-4 w-4', checkColor = '#FFFFFF' }: IconProps & { checkColor?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false">
-      <rect x="4.2" y="6.4" width="11" height="13" rx="2" fill="currentColor" opacity="0.35" />
-      <rect x="8.8" y="4.2" width="11" height="13" rx="2" fill="currentColor" opacity="0.95" />
+    <svg className={className} viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+      <rect x="3.5" y="8" width="16.5" height="20" rx="4.2" fill="#14796E" opacity="0.45" />
+      <rect x="12.5" y="4" width="16.5" height="20" rx="4.2" fill="#0F4C46" />
       <path
-        d="m11.6 10.6 1.9 1.9 3.6-4"
+        d="m17.2 13.4 2.7 2.7 5.1-5.5"
         stroke={checkColor}
-        strokeWidth="2"
+        strokeWidth="2.4"
         strokeLinecap="round"
         strokeLinejoin="round"
       />

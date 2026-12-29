@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react'
 import type { DragEvent, FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { ApiError, uploadDocument, type UploadResponse } from '../lib/api'
 import { BankIcon, FileIcon, PhoneIcon, UploadIcon } from './Icons'
+import { PageHeading } from './PageHeading'
 import { Alert, Button, Checkbox, Input, useToast } from './ui'
 
 type UploadViewProps = {
   csrf: string
   consentVersion: string
   onUploaded: (response: UploadResponse) => void
-  onNavigate: (view: string) => void
 }
 
 const ALLOWED_UPLOAD_EXT: Record<string, string> = {
@@ -18,15 +19,32 @@ const ALLOWED_UPLOAD_EXT: Record<string, string> = {
 
 type Kind = 'bank_statement' | 'upi_report'
 
-export default function UploadView({ csrf, consentVersion, onUploaded, onNavigate }: UploadViewProps) {
+function friendlyUploadError(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'pdf_password_required') {
+      return 'This PDF is locked. Enter its password below to open it.'
+    }
+    if (error.code.startsWith('pdf_password')) {
+      return "That password didn't open the PDF. Check it and try again."
+    }
+    return error.message
+  }
+  if (error instanceof Error) return error.message
+  return "We couldn't read this file. Try again, or use the Excel or CSV version of your statement."
+}
+
+export default function UploadView({ csrf, consentVersion, onUploaded }: UploadViewProps) {
+  const navigate = useNavigate()
   const { show } = useToast()
   const [kind, setKind] = useState<Kind>('bank_statement')
   const [file, setFile] = useState<File | null>(null)
   const [pdfPassword, setPdfPassword] = useState('')
+  const [showPdfPassword, setShowPdfPassword] = useState(false)
   const [consentAccepted, setConsentAccepted] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [consentHint, setConsentHint] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const pdfPasswordRef = useRef<HTMLInputElement>(null)
 
@@ -35,6 +53,7 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
   const selectFile = (next: File | null) => {
     setFile(next)
     setPdfPassword('')
+    setShowPdfPassword(false)
     setError(null)
   }
 
@@ -50,25 +69,36 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
     if (dropped) selectFile(dropped)
   }
 
-  const focusPdfPassword = () => {
-    pdfPasswordRef.current?.focus()
-  }
-
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (!file || !consentAccepted || busy) return
+    if (!file) {
+      setError('Choose a statement file first.')
+      return
+    }
+    if (!consentAccepted) {
+      setConsentHint(true)
+      return
+    }
+    if (busy) return
     setBusy(true)
     setError(null)
     try {
-      const response = await uploadDocument(file, kind, 'auto', consentVersion, csrf, pdfPassword || undefined)
+      const response = await uploadDocument(
+        file,
+        kind,
+        'auto',
+        consentVersion,
+        csrf,
+        pdfPassword || undefined,
+      )
       onUploaded(response)
     } catch (err) {
-      const apiErr = err instanceof ApiError ? err : null
-      const message = apiErr?.message || (err instanceof Error ? err.message : 'Upload failed. Try again.')
+      const message = friendlyUploadError(err)
       setError(message)
-      show({ tone: 'danger', title: 'Upload failed', message })
+      show({ tone: 'danger', title: "Couldn't read that file", message })
       if (err instanceof ApiError && err.code.startsWith('pdf_password')) {
-        requestAnimationFrame(focusPdfPassword)
+        setShowPdfPassword(true)
+        requestAnimationFrame(() => pdfPasswordRef.current?.focus())
       }
     } finally {
       setBusy(false)
@@ -76,27 +106,37 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
   }
 
   const kindOptions: Array<{ value: Kind; label: string; hint: string; icon: React.ReactNode }> = [
-    { value: 'bank_statement', label: 'Bank statement', hint: 'HDFC · Excel, CSV or PDF', icon: <BankIcon className="h-5 w-5" /> },
-    { value: 'upi_report', label: 'UPI statement', hint: 'Google Pay · PDF, CSV or JSON', icon: <PhoneIcon className="h-5 w-5" /> },
+    {
+      value: 'bank_statement',
+      label: 'Bank statement',
+      hint: 'HDFC · Excel, CSV or PDF',
+      icon: <BankIcon className="h-5 w-5" />,
+    },
+    {
+      value: 'upi_report',
+      label: 'UPI report',
+      hint: 'Google Pay · PDF, CSV or JSON',
+      icon: <PhoneIcon className="h-5 w-5" />,
+    },
   ]
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
-      <h1 className="text-2xl font-bold tracking-tight text-ink">Upload your statements</h1>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted">
-        Two files from the same month: your bank statement and your Google Pay statement. Your file
-        is read in memory and never stored.
-      </p>
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
+      <PageHeading
+        eyebrow="Step 1 of 3"
+        title="Upload your statements"
+        description="Upload your HDFC bank statement or your Google Pay report. You'll check the rows next, then add the other statement. Files are read in memory and never stored."
+      />
 
       {error && (
-        <Alert tone="danger" title="Upload error">
+        <Alert tone="danger" title="We couldn't read that file" className="mb-6">
           {error}
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-8">
+      <form onSubmit={handleSubmit} className="space-y-8">
         <fieldset>
-          <legend className="text-sm font-semibold text-ink">1 · What are you uploading?</legend>
+          <legend className="text-sm font-semibold text-ink">What are you uploading?</legend>
           <div className="mt-3 grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Statement type">
             {kindOptions.map((option) => {
               const active = kind === option.value
@@ -106,19 +146,20 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
                   type="button"
                   role="radio"
                   aria-checked={active}
+                  disabled={busy}
                   onClick={() => changeKind(option.value)}
-                  className={`flex items-start gap-3 rounded-card border p-4 text-left transition-colors duration-150 ${
+                  className={`flex min-h-[64px] items-start gap-3 rounded-card border p-4 text-left transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
                     active
-                      ? 'border-primary bg-primary-tint/50 ring-1 ring-primary'
-                      : 'border-border bg-white hover:border-primary/50'
+                      ? 'border-brand bg-brand-soft/60 ring-1 ring-brand'
+                      : 'border-line bg-white hover:border-brand/50'
                   }`}
                 >
-                  <span className={`mt-0.5 shrink-0 ${active ? 'text-primary' : 'text-muted'}`}>
+                  <span className={`mt-0.5 shrink-0 ${active ? 'text-brand-deep' : 'text-ink-muted'}`}>
                     {option.icon}
                   </span>
                   <span>
                     <span className="block text-sm font-semibold text-ink">{option.label}</span>
-                    <span className="mt-0.5 block text-xs text-muted">{option.hint}</span>
+                    <span className="mt-0.5 block text-xs text-ink-muted">{option.hint}</span>
                   </span>
                 </button>
               )
@@ -126,27 +167,30 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
           </div>
         </fieldset>
 
-        <fieldset className="mt-8">
-          <legend className="text-sm font-semibold text-ink">2 · Choose the file</legend>
+        <fieldset>
+          <legend className="text-sm font-semibold text-ink">Choose the file</legend>
 
           {file ? (
-            <div className="mt-3 flex items-center gap-3 rounded-card border border-border bg-white p-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary-tint text-primary">
+            <div className="mt-3 flex items-center gap-3 rounded-card border border-line bg-white p-4">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-chip bg-brand-soft text-brand-deep">
                 <FileIcon className="h-5 w-5" />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink">{file.name}</p>
-                <p className="mt-0.5 text-xs tabular-nums text-muted">
-                  {Math.max(1, Math.round(file.size / 1024))} KB · ready to upload
+                <p className="truncate text-sm font-semibold text-ink">{file.name}</p>
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  <span className="tabular-nums">{Math.max(1, Math.round(file.size / 1024))} KB</span>
+                  {' · '}
+                  {kind === 'bank_statement' ? 'Bank statement' : 'UPI report'}
                 </p>
               </div>
               <button
                 type="button"
+                disabled={busy}
                 onClick={() => {
                   selectFile(null)
                   if (fileInputRef.current) fileInputRef.current.value = ''
                 }}
-                className="shrink-0 rounded-control px-2 py-1 text-sm font-semibold text-danger transition-colors duration-150 hover:underline"
+                className="min-h-[44px] shrink-0 rounded-control px-2.5 text-sm font-semibold text-danger transition-colors duration-150 hover:underline disabled:opacity-50"
               >
                 Remove
               </button>
@@ -154,6 +198,7 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
           ) : (
             <button
               type="button"
+              disabled={busy}
               onClick={() => fileInputRef.current?.click()}
               onDragOver={(event) => {
                 event.preventDefault()
@@ -161,22 +206,28 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
               }}
               onDragLeave={() => setDragActive(false)}
               onDrop={onDrop}
-              className={`mt-3 flex w-full flex-col items-center gap-2 rounded-card border-2 border-dashed px-6 py-12 text-center transition-colors duration-150 ${
+              className={`mt-3 flex min-h-[200px] w-full flex-col items-center justify-center gap-3 rounded-card border-2 border-dashed px-6 py-12 text-center transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
                 dragActive
-                  ? 'border-primary bg-primary-tint/60'
-                  : 'border-border bg-white hover:border-primary/60 hover:bg-primary-tint/30'
+                  ? 'border-brand bg-brand-soft/70'
+                  : 'border-brand/50 bg-white hover:border-brand hover:bg-brand-soft/40'
               }`}
+              aria-describedby="upload-limits"
             >
-              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary-tint text-primary">
+              <span className="flex h-12 w-12 items-center justify-center rounded-full bg-brand-soft text-brand-deep">
                 <UploadIcon className="h-6 w-6" />
               </span>
-              <span className="text-sm font-semibold text-ink">Drag &amp; drop your file here</span>
-              <span className="text-xs text-muted">or click to browse · up to 10 MB, 5,000 rows</span>
+              <span className="text-base font-semibold text-ink">
+                Drop your statement here or tap to choose
+              </span>
+              <span id="upload-limits" className="text-xs text-ink-muted">
+                Up to 10 MB, 5,000 rows, 200 PDF pages · .xls, .xlsx, .csv, .pdf, .json
+              </span>
             </button>
           )}
 
           <input
             ref={fileInputRef}
+            id="statement-file"
             type="file"
             tabIndex={-1}
             accept={ALLOWED_UPLOAD_EXT[kind]}
@@ -186,49 +237,89 @@ export default function UploadView({ csrf, consentVersion, onUploaded, onNavigat
           />
         </fieldset>
 
-        {isPdf && (
-          <div className="mt-6">
+        {isPdf && !showPdfPassword && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowPdfPassword(true)
+              requestAnimationFrame(() => pdfPasswordRef.current?.focus())
+            }}
+            className="inline-flex min-h-[44px] items-center rounded-control text-sm font-semibold text-brand-deep underline underline-offset-2 hover:text-brand"
+          >
+            Is your PDF locked? Enter its password
+          </button>
+        )}
+
+        {isPdf && showPdfPassword && (
+          <div>
             <Input
               label="PDF password"
-              hint="Used only to unlock your PDF in memory. Never stored. Two wrong tries trigger a short wait."
+              hint="Used only to open the file. We never store it. Two wrong tries trigger a short wait."
               type="password"
+              autoComplete="off"
               value={pdfPassword}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => setPdfPassword(event.target.value)}
+              onChange={(event) => setPdfPassword(event.target.value)}
               placeholder="Leave blank unless your PDF is locked"
               ref={pdfPasswordRef}
               className="w-full"
+              disabled={busy}
             />
           </div>
         )}
 
-        <Checkbox
-          label={
-            <>
-              I agree to the privacy notice (version {consentVersion}). My file is read in memory and
-              never stored.
-            </>
-          }
-          checked={consentAccepted}
-          onChange={() => setConsentAccepted(!consentAccepted)}
-          error={!consentAccepted && busy ? 'You must accept the privacy notice to continue.' : undefined}
-        />
-        <button
-          type="button"
-          onClick={() => onNavigate('privacy-notice')}
-          className="mt-2 rounded-control text-sm font-semibold text-primary-dark transition-colors duration-150 hover:underline"
-        >
-          Read the privacy notice
-        </button>
+        <div>
+          <Checkbox
+            label={
+              <>
+                I agree to the privacy notice (version {consentVersion}). My file is read in memory
+                and never stored.
+              </>
+            }
+            checked={consentAccepted}
+            onChange={() => {
+              setConsentAccepted(!consentAccepted)
+              setConsentHint(false)
+            }}
+            error={consentHint ? 'Please accept the privacy notice to continue.' : undefined}
+            disabled={busy}
+          />
+          <Link
+            to="/privacy"
+            className="mt-2 inline-flex min-h-[44px] items-center rounded-control text-sm font-semibold text-brand-deep underline underline-offset-2 transition-colors duration-150 hover:text-brand"
+          >
+            Read the privacy notice
+          </Link>
+        </div>
 
-        <Button
-          type="submit"
-          disabled={busy || !file || !consentAccepted}
-        >
-          {busy ? 'Reading your statement…' : 'Upload and preview'}
-        </Button>
-        {!file && consentAccepted && (
-          <p className="mt-2 text-center text-xs text-muted">Choose a file to continue.</p>
-        )}
+        <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+          <Button
+            type="submit"
+            size="lg"
+            loading={busy}
+            disabled={busy || !file}
+            className="w-full sm:w-auto"
+          >
+            {busy ? 'Reading your statement…' : 'Upload and preview'}
+          </Button>
+          {!file && (
+            <p className="text-xs text-ink-muted">Choose a file to continue.</p>
+          )}
+          {file && !consentAccepted && (
+            <p className="text-xs text-ink-muted">Tick the privacy notice to continue.</p>
+          )}
+        </div>
+
+        <p className="text-xs leading-relaxed text-ink-muted">
+          Already checked both statements? Go straight to{' '}
+          <button
+            type="button"
+            onClick={() => navigate('/reconcile')}
+            className="min-h-[44px] font-semibold text-brand-deep underline underline-offset-2 hover:text-brand"
+          >
+            Matches
+          </button>
+          .
+        </p>
       </form>
     </div>
   )
