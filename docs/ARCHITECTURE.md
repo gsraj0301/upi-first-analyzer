@@ -73,7 +73,7 @@ A mobile-friendly web app where an individual uploads their **bank statement** (
 
 ### 4.1 Frontend (`frontend/`)
 - React 18 + TypeScript + Vite 5 + Tailwind CSS 3 + Chart.js 4.
-- Mobile-first screens (see `SPEC.md §7`): Landing, Consent & Upload, Row preview/fix, Reconciliation review queue, Dashboard, Categories, Privacy centre, trust pages (`/privacy`, `/security`, `/terms`, reachable without a session). Navbar on all pages (session links: Upload/Matches/Dashboard/Categories/Privacy centre; public links: Privacy/Security/Terms; mobile hamburger; LogoMark home button); Footer on all pages ("Made by Raj G man", Privacy/Security/Terms links, navigated via `onNavigate` callback).
+- Mobile-first screens (see `SPEC.md §7`): Landing, Consent & Upload, Row preview/fix, Reconciliation review queue, Dashboard, Categories, Privacy centre, trust pages (`/privacy`, `/security`, `/terms`, reachable without a session). Navbar on all pages (session links: Upload/Matches/Dashboard/Categories/Privacy centre; public links: Privacy/Security/Terms; mobile hamburger; LogoMark home button); Footer on all pages ("Only Raj G", Privacy/Security/Terms links, navigated via `onNavigate` callback).
 - Talks only to same-origin `/api/*`; no third-party scripts, analytics or fonts on app pages (`TRUST_PRIVACY.md`).
 
 ### 4.2 API layer (`backend/app/api`, `app/services`)

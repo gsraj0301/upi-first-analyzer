@@ -232,18 +232,18 @@ Calm, specific, with a next step. Errors never blame the user. Never show codes 
 
 ## 8. Screens (follows SPEC section 7, updated for v1)
 
-1. **Landing:** headline "Your bank and UPI statements, matched.", hero image/PreviewCard, 3-step "How it works", trust strip (No bank login, File never stored, Evidence on every match), CTA **Analyze privately**, GitHub issues contact link, footer copyright "Made by Raj G man".
+1. **Landing:** headline "Your bank and UPI statements, matched.", hero image/PreviewCard, 3-step "How it works", trust strip (No bank login, File never stored, Evidence on every match), CTA **Analyze privately**, GitHub issues contact link, footer copyright "Only Raj G".
 2. **Consent and upload:** short plain-language consent, single self-contained upload area (Bank statement / UPI statement), drag & drop / browse file, PDF password shown only when PDF file selected, consent label with "Read the privacy notice" button, h-12 "Upload and preview" submit button; provider auto-detected ('auto'), no provider selector; privacy receipt after each upload.
 3. **Row preview and fix:** summary line, flagged rows first, inline edit for flagged rows, Skip row action, Confirm disabled while errors remain; collapsible `<details>` run details with arithmetic.
 4. **Results:** five summary cards (Matched, Please check, Not matched, Bank charges, Subscriptions) with amounts in Indian number format; doughnut spend-by-category chart with data-table alternative below; fee findings section with individual charge rows; hidden subscriptions section with merchant, monthly/yearly cost, occurrence count, and dates; collapsible run details (`<details>`) showing total and each finding; empty state shows "Upload your first statement" CTA when no data.
 5. **Dashboard:** same as Results view above; accessible via dashboard nav link; card hierarchy matches design tokens (12px radius, 8px control radius, teal primary, warm-paper surface).
 6. **Categories:** list with inline category change, "Always do this" toggle, category rule management; tabular-nums on amounts.
 7. **Export:** omitted from v1 per user decision. Future: Excel and PDF report from stored reconciliation results with summary, group table, evidence quotes, open items, fee findings, category totals, methodology and privacy note.
-8. **Privacy centre:** what is stored (live counts: documents/rows/transactions, retention expiry), receipts, delete document, delete all, delete account; trust pages (/privacy, /security, /terms) accessible outside session gate; footer includes "Made by Raj G man", Privacy, Security, Terms links; activity log view available under account.
+8. **Privacy centre:** what is stored (live counts: documents/rows/transactions, retention expiry), receipts, delete document, delete all, delete account; trust pages (/privacy, /security, /terms) accessible outside session gate; footer includes "Only Raj G", Privacy, Security, Terms links; activity log view available under account.
 9. **Terms of use:** plain-language terms v2026-12-27, versioned; skips session gate; accessible from footer.
 
 **Navbar:** present on all pages; session links (Upload, Matches, Dashboard, Categories, Privacy centre) for authenticated users; public links (Privacy, Security, Terms) for unauthenticated visitors; mobile hamburger menu; LogoMark home button.
-**Footer:** present on all pages; logo + tagline "Made by Raj G man", Privacy/Security/Terms buttons (navigate via `onNavigate` callback).
+**Footer:** present on all pages; logo + tagline "Only Raj G", Privacy/Security/Terms buttons (navigate via `onNavigate` callback).
 
 ---
 
