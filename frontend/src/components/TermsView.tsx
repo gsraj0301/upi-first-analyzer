@@ -28,7 +28,7 @@ export default function TermsView({ onBack }: TermsViewProps) {
       toc={TOC}
       onBack={onBack}
       backLabel="Back"
-      footnote="Made by Raj Gv · Hisaab (हिसाब)"
+      footnote="Made by Raj G man · Hisaab (हिसाब)"
     >
       <Alert tone="warning" title="Informational only">
         Hisaab is a reconciliation aid, not financial, legal or tax advice. Always verify important

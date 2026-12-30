@@ -209,7 +209,7 @@ export default function PrivacyView({ csrf, onBack }: PrivacyViewProps) {
 
       <TrustSection id="contact" title="8. Contact">
         <p>
-          Hisaab is an independent project made by Raj Gv. For privacy questions or issues, please
+          Hisaab is an independent project made by Raj G man. For privacy questions or issues, please
           use the{' '}
           <a
             href={GITHUB_ISSUES}
