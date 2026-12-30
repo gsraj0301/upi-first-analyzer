@@ -58,7 +58,7 @@ export default function Footer() {
 
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-white/60">Details</p>
-            <p className="mt-3 text-sm font-semibold text-white">Raj G</p>
+            <p className="mt-3 text-sm font-semibold text-white">Made by Raj G</p>
             <p className="mt-1 text-sm text-white/75">© {new Date().getFullYear()} Hisaab</p>
             <p className="mt-3 text-xs leading-relaxed text-white/65">
               Privacy notice version 2026-12-27. Works today with HDFC bank statements and Google
