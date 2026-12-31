@@ -367,6 +367,35 @@ class TestUpload:
                 )
 
 
+class TestDocumentStats:
+    def test_document_stats_returns_totals_and_categories(self, client):
+        _, headers = start_private_session(client)
+        upload = upload_file(client, headers, STANDARD / "bank.xlsx")
+        assert upload.status_code == 201, upload.text
+        doc_id = upload.json()["document"]["id"]
+
+        response = client.get(f"/api/documents/{doc_id}/stats", headers=headers)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["document"]["id"] == doc_id
+        stats = body["stats"]
+        assert stats["transaction_count"] > 0
+        assert stats["net_paise"] == stats["credit_total_paise"] - stats["debit_total_paise"]
+        assert isinstance(stats["category_totals"], dict)
+        total_count = sum(v["count"] for v in stats["category_totals"].values())
+        assert total_count == stats["transaction_count"]
+
+    def test_document_stats_hides_other_owners_document(self, client, app):
+        _, headers_a = start_private_session(client)
+        upload = upload_file(client, headers_a, STANDARD / "bank.xlsx")
+        doc_id = upload.json()["document"]["id"]
+
+        with TestClient(app, raise_server_exceptions=False) as other:
+            _, headers_b = start_private_session(other)
+            response = other.get(f"/api/documents/{doc_id}/stats", headers=headers_b)
+            assert response.status_code == 404
+
+
 class TestRowEdit:
     def test_fix_broken_balance_row(self, client, tmp_path, db_sessionmaker):
         from tools.synth.generator import generate_scenario

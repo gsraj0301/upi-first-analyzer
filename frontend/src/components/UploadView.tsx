@@ -9,7 +9,7 @@ import { Alert, Button, Checkbox, Input, useToast } from './ui'
 type UploadViewProps = {
   csrf: string
   consentVersion: string
-  onUploaded: (response: UploadResponse) => void
+  onUploaded: (response: UploadResponse) => void | Promise<void>
 }
 
 const ALLOWED_UPLOAD_EXT: Record<string, string> = {
@@ -91,7 +91,7 @@ export default function UploadView({ csrf, consentVersion, onUploaded }: UploadV
         csrf,
         pdfPassword || undefined,
       )
-      onUploaded(response)
+      await onUploaded(response)
     } catch (err) {
       const message = friendlyUploadError(err)
       setError(message)
@@ -123,9 +123,9 @@ export default function UploadView({ csrf, consentVersion, onUploaded }: UploadV
   return (
     <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 sm:py-14">
       <PageHeading
-        eyebrow="Step 1 of 3"
+        eyebrow="Step 1 of 2"
         title="Upload your statements"
-        description="Upload your HDFC bank statement or your Google Pay report. You'll check the rows next, then add the other statement. Files are read in memory and never stored."
+        description="Upload your HDFC bank statement or your Google Pay report. We’ll show your summary straight away and only ask you to review rows that need attention. Files are read in memory and never stored."
       />
 
       {error && (
@@ -306,6 +306,11 @@ export default function UploadView({ csrf, consentVersion, onUploaded }: UploadV
           )}
           {file && !consentAccepted && (
             <p className="text-xs text-ink-muted">Tick the privacy notice to continue.</p>
+          )}
+          {busy && (
+            <p className="text-xs text-ink-muted">
+              This can take a few seconds for large PDFs.
+            </p>
           )}
         </div>
 

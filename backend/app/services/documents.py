@@ -11,6 +11,7 @@ from pathlib import Path
 from sqlalchemy import func, inspect, text
 from sqlalchemy.orm import Session
 
+from app.analysis.categories import CATEGORY_LABELS
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.core.security import hmac_sha256, iso_utc, utcnow
@@ -664,6 +665,70 @@ def serialize_full_document(db: Session, document: Document) -> dict:
     return {
         "document": serialize_document(document),
         "issues_summary": issue_summary(document, pairs),
+    }
+
+
+def document_stats(db: Session, owner: Owner, document_id: str) -> dict:
+    """Per-document statistics for the dashboard (no reconciliation needed).
+
+    Categories are normally assigned during reconciliation. They are applied
+    here on demand so single-file stats are useful right after upload.
+    """
+    from app.services import categories as category_service
+
+    document = get_owned_document(db, owner, document_id)
+
+    # Apply current category rules to stored transactions. Explicit manual
+    # overrides stay untouched (see recalculate_owner_categories).
+    if category_service.recalculate_owner_categories(db, owner):
+        db.commit()
+
+    rows = (
+        db.query(Transaction)
+        .join(ImportRow, Transaction.import_row_id == ImportRow.id)
+        .filter(
+            Transaction.owner_id == owner.id,
+            Transaction.document_id == document.id,
+            ImportRow.status != "skipped",
+        )
+        .all()
+    )
+
+    debit_total = 0
+    credit_total = 0
+    category_totals: dict[str, dict[str, int]] = {}
+    for txn in rows:
+        amount = txn.amount_paise or 0
+        if txn.direction == "debit":
+            debit_total += amount
+        elif txn.direction == "credit":
+            credit_total += amount
+        category_id = txn.category_id
+        if category_id not in CATEGORY_LABELS:
+            category_id = "other"
+        bucket = category_totals.setdefault(
+            category_id, {"count": 0, "debit_paise": 0, "credit_paise": 0}
+        )
+        bucket["count"] += 1
+        if txn.direction == "debit":
+            bucket["debit_paise"] += amount
+        elif txn.direction == "credit":
+            bucket["credit_paise"] += amount
+
+    for bucket in category_totals.values():
+        bucket["net_paise"] = bucket["credit_paise"] - bucket["debit_paise"]
+
+    pairs = document_rows(db, document.id)
+    return {
+        "document": serialize_document(document),
+        "issues_summary": issue_summary(document, pairs),
+        "stats": {
+            "transaction_count": len(rows),
+            "debit_total_paise": debit_total,
+            "credit_total_paise": credit_total,
+            "net_paise": credit_total - debit_total,
+            "category_totals": dict(sorted(category_totals.items())),
+        },
     }
 
 

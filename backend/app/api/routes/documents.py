@@ -106,6 +106,15 @@ def get_document(
     return doc_service.serialize_full_document(db, document)
 
 
+@router.get("/documents/{document_id}/stats")
+def get_document_stats(
+    document_id: str,
+    ctx: AuthContext = Depends(get_auth),
+    db: Session = Depends(purge_db),
+) -> dict:
+    return doc_service.document_stats(db, ctx.owner, document_id)
+
+
 @router.get("/documents/{document_id}/rows")
 def list_document_rows(
     document_id: str,

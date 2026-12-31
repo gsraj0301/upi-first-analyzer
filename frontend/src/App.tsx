@@ -300,7 +300,7 @@ export default function App() {
   }, [actionLoading, navigate, show])
 
   const handleUploaded = useCallback(
-    (response: UploadResponse) => {
+    async (response: UploadResponse) => {
       setApiError(null)
       setPreviewDocId(response.document.id)
       storePreviewId(response.document.id)
@@ -310,14 +310,31 @@ export default function App() {
       setReceipt(response.privacy_receipt)
       setEditingRowId(null)
       setEdits({})
-      navigate('/preview')
       show({
         tone: 'success',
         title: 'Statement read',
         message: 'Your file was processed in memory and never stored.',
       })
+
+      // Clean documents need no row review: confirm straight away and go to the
+      // dashboard so the user sees statistics instead of a full rows table.
+      if (response.issues_summary.errors === 0 && session) {
+        try {
+          const confirmed = await confirmDocument(
+            response.document.id,
+            session.csrf_token
+          )
+          setDocumentSummary(confirmed.document)
+          setIssues(confirmed.issues_summary)
+          navigate(`/dashboard?doc=${encodeURIComponent(response.document.id)}`)
+          return
+        } catch {
+          // Fall through to the review screen if confirming fails.
+        }
+      }
+      navigate('/preview')
     },
-    [navigate, show],
+    [navigate, session, show],
   )
 
   const handleSaveRow = useCallback(
@@ -389,6 +406,7 @@ export default function App() {
       setRows(rowList.rows)
       setIssues(response.issues_summary)
       show({ tone: 'success', title: 'Statement confirmed' })
+      navigate(`/dashboard?doc=${encodeURIComponent(previewDocId)}`)
     } catch (error) {
       const message =
         error instanceof ApiError ? error.message : 'We could not confirm that document.'
@@ -397,7 +415,7 @@ export default function App() {
     } finally {
       setActionLoading(false)
     }
-  }, [previewDocId, session, issues.errors, show])
+  }, [previewDocId, session, issues.errors, show, navigate])
 
   const requestDeleteDocument = useCallback((documentId: string) => {
     setConfirmDeleteTarget(documentId)
@@ -720,7 +738,10 @@ export default function App() {
             element={requireSession(
               session ? (
                 <Suspense fallback={<RouteSkeleton label="Loading your dashboard…" />}>
-                  <DashboardView csrf={session.csrf_token} />
+                  <DashboardView
+                    csrf={session.csrf_token}
+                    onOpenDocument={handleOpenDocument}
+                  />
                 </Suspense>
               ) : null,
             )}

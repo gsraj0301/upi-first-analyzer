@@ -118,6 +118,9 @@ export default function PreviewView({
   const [skippingId, setSkippingId] = useState<string | null>(null)
 
   const confirmed = documentSummary.status === 'confirmed'
+  const [showAll, setShowAll] = useState(
+    () => confirmed || issues.flagged_rows === 0
+  )
 
   const orderedRows = useMemo(() => {
     return [...rows].sort((a, b) => {
@@ -126,6 +129,11 @@ export default function PreviewView({
       return aWeight - bWeight || a.ordinal - b.ordinal
     })
   }, [rows])
+
+  const visibleRows = useMemo(() => {
+    if (showAll) return orderedRows
+    return orderedRows.filter((row) => row.status === 'flagged')
+  }, [orderedRows, showAll])
 
   const handleSkip = async (rowId: string) => {
     setSkippingId(rowId)
@@ -140,9 +148,9 @@ export default function PreviewView({
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 sm:py-14">
       <PageHeading
-        eyebrow="Step 2 of 3"
-        title="Check what we read"
-        description="Flagged rows appear first. Fix anything we got wrong, skip a row if it isn't a payment, then confirm the statement."
+        eyebrow="Review"
+        title="Rows that need attention"
+        description="Most rows were read cleanly. Only rows with a problem are shown here — fix what we got wrong or skip it, then confirm the statement."
       />
 
       <Card className="mb-6">
@@ -210,13 +218,50 @@ export default function PreviewView({
       )}
 
       <div className="space-y-4">
-        {orderedRows.length === 0 && (
+        {visibleRows.length > 0 && issues.total_rows > 0 && (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm text-ink-muted">
+              {visibleRows.length === issues.total_rows
+                ? 'All rows'
+                : `${visibleRows.length} of ${issues.total_rows} rows shown`}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowAll((prev) => !prev)}
+            >
+              {showAll ? 'Show only rows needing attention' : `Show all ${issues.total_rows} rows`}
+            </Button>
+          </div>
+        )}
+        {visibleRows.length === 0 && (
           <div className="rounded-card border border-dashed border-line bg-ruled-paper px-6 py-10 text-center">
-            <p className="text-sm text-ink-muted">No rows were read from this file.</p>
+            {issues.total_rows === 0 ? (
+              <p className="text-sm text-ink-muted">No rows were read from this file.</p>
+            ) : (
+              <>
+                <p className="text-sm font-semibold text-ink">
+                  Nothing needs your attention.
+                </p>
+                <p className="mt-1 text-xs text-ink-muted">
+                  All rows were read cleanly, so there is nothing to fix or skip.
+                </p>
+                {issues.total_rows > 0 && issues.flagged_rows === 0 && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    onClick={() => setShowAll(true)}
+                  >
+                    Show all {issues.total_rows} rows
+                  </Button>
+                )}
+              </>
+            )}
           </div>
         )}
 
-        {orderedRows.map((row) => {
+        {visibleRows.map((row) => {
           const flagged = row.status === 'flagged'
           const editing = editingRowId === row.id
           return (

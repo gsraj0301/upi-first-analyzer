@@ -65,6 +65,25 @@ export interface UploadResponse {
   privacy_receipt: PrivacyReceipt
 }
 
+export interface CategoryTotal {
+  count: number
+  debit_paise: number
+  credit_paise: number
+  net_paise: number
+}
+
+export interface DocumentStatsResponse {
+  document: DocumentSummary
+  issues_summary: IssuesSummary
+  stats: {
+    transaction_count: number
+    debit_total_paise: number
+    credit_total_paise: number
+    net_paise: number
+    category_totals: Record<string, CategoryTotal>
+  }
+}
+
 export interface PrivacySummary {
   mode: string
   session_expires_at: string | null
@@ -228,6 +247,13 @@ export function getDocument(documentId: string, csrf: string) {
     `/api/documents/${documentId}`,
     { needsCsrf: true, csrf }
   )
+}
+
+export function getDocumentStats(documentId: string, csrf: string) {
+  return apiFetch<DocumentStatsResponse>(`/api/documents/${documentId}/stats`, {
+    needsCsrf: true,
+    csrf,
+  })
 }
 
 export function listRows(documentId: string, statusFilter: string | null, csrf: string) {
